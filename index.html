@@ -1,0 +1,2709 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#0d5c8c" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <title>حضور وغياب — ثانوية منارات المجد الأهلية</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #edf1f5;
+        --surface: #ffffff;
+        --surface2: #e6ecf1;
+        --text: #15222e;
+        --dim: #5d7182;
+        --border: #d3dde4;
+        --accent: #0d5c8c;
+        --accent-dark: #0a4a70;
+        --accent-ink: #ffffff;
+        --header: #10293f;
+        --header-ink: #ffffff;
+        --header-dim: #a9c0d2;
+        --present: #15803d;
+        --present-bg: #dcfce7;
+        --absent: #dc2626;
+        --absent-bg: #fee2e2;
+        --green: #16a34a;
+        --green-dark: #15803d;
+        --danger: #dc2626;
+        --radius: 14px;
+        --shadow: 0 1px 3px rgba(16, 41, 63, .08), 0 4px 14px rgba(16, 41, 63, .06);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0b1218;
+          --surface: #141f29;
+          --surface2: #1d2b38;
+          --text: #e8eff4;
+          --dim: #93a7b8;
+          --border: #2b3d4d;
+          --accent: #57a8d8;
+          --accent-dark: #3f8fc2;
+          --accent-ink: #0a2436;
+          --header: #0d1c2a;
+          --header-dim: #8fa9bd;
+          --present-bg: #14532d;
+          --absent-bg: #7f1d1d;
+          --shadow: 0 1px 3px rgba(0,0,0,.4), 0 4px 14px rgba(0,0,0,.3);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { font-family: "Tajawal", system-ui, sans-serif; }
+      body { margin: 0; background: var(--bg); color: var(--text); font-size: 16px; line-height: 1.55; }
+      h1, h2, h3, .font-display { font-family: "Cairo", "Tajawal", system-ui, sans-serif; }
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.5rem; }
+      button { font-family: inherit; cursor: pointer; }
+      input, select { font-family: inherit; font-size: 1rem; color: var(--text); background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px; padding: .45rem .7rem; }
+      input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+      label { font-weight: 700; font-size: .92rem; }
+
+      /* ---------- overlay / loading ---------- */
+      #overlay { position: fixed; inset: 0; background: var(--bg); z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; padding: 1.5rem; text-align: center; }
+      #overlay.hidden { display: none; }
+      .spinner { width: 46px; height: 46px; border-radius: 50%; border: 5px solid var(--surface2); border-top-color: var(--accent); animation: spin 0.9s linear infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+      .error-box { background: var(--absent-bg); color: var(--text); border: 1.5px solid var(--absent); border-radius: var(--radius); padding: 1.1rem 1.25rem; max-width: 480px; }
+      .error-box p { margin: .3rem 0 .8rem; }
+
+      /* ---------- login ---------- */
+      #loginView { min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 1.25rem; }
+      .login-card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; box-shadow: var(--shadow); padding: 2rem 1.75rem; width: 100%; max-width: 420px; }
+      .login-card .school-badge { width: 64px; height: 64px; margin: 0 auto 1rem; border-radius: 18px; background: var(--header); color: #fff; display: flex; align-items: center; justify-content: center; }
+      .login-card h1 { text-align: center; font-size: 1.45rem; margin: 0 0 .25rem; line-height: 1.4; }
+      .login-card .sub { text-align: center; color: var(--dim); margin: 0 0 1.5rem; font-weight: 500; }
+      .login-card .field { margin-bottom: 1rem; }
+      .login-card label { display: block; margin-bottom: .35rem; }
+      .login-card select, .login-card input { width: 100%; }
+      .login-err { display: none; background: var(--absent-bg); border: 1px solid var(--absent); color: var(--text); border-radius: 10px; padding: .55rem .8rem; margin-bottom: 1rem; font-weight: 700; font-size: .92rem; }
+      .login-err.show { display: block; }
+
+      /* ---------- buttons ---------- */
+      .btn { border: none; border-radius: 11px; padding: .55rem 1.15rem; font-weight: 800; font-size: .98rem; display: inline-flex; align-items: center; justify-content: center; gap: .45rem; transition: background .15s, transform .1s; }
+      .btn:active { transform: scale(.98); }
+      .btn-primary { background: var(--accent); color: var(--accent-ink); }
+      .btn-primary:hover { background: var(--accent-dark); }
+      .btn-block { width: 100%; }
+      .btn-ghost { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+      .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+      .btn-green { background: var(--green); color: #fff; }
+      .btn-green:hover { background: var(--green-dark); }
+      .btn-danger-ghost { background: transparent; color: var(--danger); border: 1.5px solid var(--danger); }
+      .btn-sm { padding: .35rem .8rem; font-size: .9rem; min-height: 2.25rem; }
+      .btn:disabled { opacity: .55; cursor: wait; }
+
+      /* ---------- app shell ---------- */
+      #appView { display: none; }
+      #appView.show { display: block; }
+      .topbar { background: var(--header); color: var(--header-ink); padding: .8rem 1.1rem; position: sticky; top: 0; z-index: 30; box-shadow: 0 2px 10px rgba(0,0,0,.18); }
+      .topbar-inner { max-width: 1180px; margin: 0 auto; display: flex; align-items: center; gap: .9rem; flex-wrap: wrap; }
+      .topbar .school { font-family: "Cairo", sans-serif; font-weight: 800; font-size: 1.05rem; line-height: 1.3; }
+      .topbar .who { margin-inline-start: auto; display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+      .topbar .who .name { font-weight: 800; }
+      .role-chip { background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.25); color: var(--header-ink); border-radius: 999px; padding: .1rem .65rem; font-size: .82rem; font-weight: 700; }
+      .logout-btn { background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.3); border-radius: 9px; padding: .35rem .8rem; font-weight: 700; min-height: 2.25rem; }
+      .logout-btn:hover { background: rgba(255,255,255,.22); }
+      .wrap { max-width: 1180px; margin: 0 auto; padding: 1.1rem; }
+
+      .tabs { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: 1.1rem; }
+      .tab-btn { background: var(--surface); border: 1.5px solid var(--border); color: var(--text); border-radius: 11px; padding: .5rem 1.05rem; font-weight: 800; font-size: .97rem; }
+      .tab-btn.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+
+      .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 1.1rem; }
+      .card h2 { margin: 0 0 .8rem; font-size: 1.2rem; }
+      .toolbar { display: flex; align-items: end; gap: .8rem; flex-wrap: wrap; margin-bottom: 1rem; }
+      .toolbar .field label { display: block; margin-bottom: .3rem; }
+      .muted { color: var(--dim); }
+      .small { font-size: .88rem; }
+
+      /* ---------- attendance layout: sections sidebar on the right ---------- */
+      .att-layout { display: grid; grid-template-columns: 270px 1fr; gap: 1rem; align-items: start; }
+      .sections-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: .9rem; position: sticky; top: 86px; }
+      .sections-panel h3 { margin: 0 0 .7rem; font-size: 1.02rem; display: flex; align-items: center; gap: .45rem; }
+      .section-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .45rem; }
+      .section-item { width: 100%; text-align: start; background: var(--surface2); border: 1.5px solid transparent; border-radius: 11px; padding: .6rem .75rem; display: flex; align-items: center; gap: .55rem; font-weight: 700; font-size: .95rem; color: var(--text); min-height: 3rem; }
+      .section-item:hover { border-color: var(--accent); }
+      .section-item.active { background: var(--accent); color: var(--accent-ink); }
+      .section-item .cnt { margin-inline-start: auto; background: rgba(13, 92, 140, .12); color: var(--accent); border-radius: 999px; padding: 0 .55rem; font-size: .8rem; font-weight: 800; line-height: 1.7; }
+      .section-item.active .cnt { background: rgba(255,255,255,.22); color: inherit; }
+      .section-item .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--present); flex: none; }
+      .section-item .dot.none { background: var(--dim); opacity: .4; }
+
+      .student-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; }
+      .student-row { display: flex; align-items: center; gap: .7rem; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: .55rem .8rem; flex-wrap: wrap; }
+      .student-row .sname { font-weight: 700; flex: 1 1 180px; }
+      .student-row .num { color: var(--dim); font-weight: 700; font-size: .85rem; width: 1.8rem; text-align: center; flex: none; }
+      .mark-btns { display: flex; gap: .45rem; margin-inline-start: auto; }
+      .mark-btn { border: 1.5px solid var(--border); background: var(--surface2); color: var(--text); border-radius: 9px; padding: .35rem .95rem; font-weight: 800; min-height: 2.5rem; }
+      .mark-btn.on-present { background: var(--present-bg); border-color: var(--present); color: var(--present); }
+      .mark-btn.on-absent { background: var(--absent-bg); border-color: var(--absent); color: var(--absent); }
+      @media (prefers-color-scheme: dark) { .mark-btn.on-present { color: #86efac; } .mark-btn.on-absent { color: #fca5a5; } }
+
+      .save-bar { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; margin-top: 1rem; }
+      .save-msg { font-weight: 700; font-size: .92rem; }
+      .save-msg.ok { color: var(--present); }
+      .save-msg.err { color: var(--absent); }
+
+      /* ---------- teacher cards ---------- */
+      .teacher-grid { display: flex; flex-direction: column; gap: .8rem; }
+      .teacher-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 1rem; display: grid; grid-template-columns: 210px 1fr; gap: 1rem; align-items: start; }
+      .teacher-card .t-sections { background: var(--surface2); border-radius: 11px; padding: .7rem .8rem; }
+      .teacher-card .t-sections h4 { margin: 0 0 .5rem; font-size: .88rem; color: var(--dim); font-family: "Tajawal", sans-serif; font-weight: 800; }
+      .teacher-card .t-sections ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .3rem; font-size: .9rem; font-weight: 600; }
+      .teacher-card .t-main { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; }
+      .teacher-card .t-name { font-weight: 800; font-size: 1.05rem; flex: 1 1 160px; }
+
+      /* ---------- report ---------- */
+      .stat-row { display: flex; gap: .8rem; flex-wrap: wrap; margin-bottom: 1rem; }
+      .stat { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: .85rem 1.1rem; flex: 1 1 150px; text-align: center; }
+      .stat .big { font-family: "Cairo", sans-serif; font-size: 1.9rem; font-weight: 900; line-height: 1.15; }
+      .stat .lbl { color: var(--dim); font-weight: 700; font-size: .9rem; }
+      .absent-group { margin-bottom: 1rem; }
+      .absent-group h3 { margin: 0 0 .5rem; font-size: 1.02rem; color: var(--accent); }
+      .name-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .45rem; }
+      .name-chips li { background: var(--absent-bg); border: 1px solid var(--absent); border-radius: 999px; padding: .25rem .8rem; font-weight: 700; font-size: .92rem; }
+      .empty-note { background: var(--present-bg); border: 1px solid var(--present); border-radius: 11px; padding: .8rem 1rem; font-weight: 700; }
+
+      /* ---------- history ---------- */
+      .day-chips { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: 1rem; }
+      .day-chip { background: var(--surface2); border: 1.5px solid var(--border); border-radius: 999px; padding: .3rem .85rem; font-weight: 700; font-size: .9rem; }
+      .day-chip.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+      .summary-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .45rem; }
+      .summary-row { display: flex; align-items: center; gap: .8rem; background: var(--surface); border: 1px solid var(--border); border-radius: 11px; padding: .55rem .85rem; flex-wrap: wrap; }
+      .summary-row .sname { font-weight: 700; flex: 1 1 170px; }
+      .summary-row .figures { display: flex; gap: 1rem; flex-wrap: wrap; font-size: .92rem; font-weight: 700; }
+      .summary-row .figures .p { color: var(--present); }
+      .summary-row .figures .a { color: var(--absent); }
+
+      /* ---------- admin ---------- */
+      .admin-grid { display: grid; grid-template-columns: 300px 1fr; gap: 1rem; align-items: start; }
+      .people-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .45rem; }
+      .people-list button { width: 100%; text-align: start; background: var(--surface2); border: 1.5px solid transparent; border-radius: 11px; padding: .55rem .75rem; font-weight: 700; color: var(--text); display: flex; align-items: center; gap: .5rem; min-height: 2.9rem; }
+      .people-list button.active { background: var(--accent); color: var(--accent-ink); }
+      .people-list .role-tag { margin-inline-start: auto; font-size: .78rem; font-weight: 800; background: rgba(13,92,140,.13); color: var(--accent); border-radius: 999px; padding: 0 .55rem; line-height: 1.8; }
+      .people-list button.active .role-tag { background: rgba(255,255,255,.22); color: inherit; }
+      .editor-grid { display: grid; grid-template-columns: 1fr 250px; gap: 1.1rem; align-items: start; }
+      .check-panel { background: var(--surface2); border-radius: 12px; padding: .85rem .9rem; }
+      .check-panel h4 { margin: 0 0 .3rem; font-size: .95rem; }
+      .check-panel .counter { color: var(--accent); font-weight: 800; font-size: .88rem; margin-bottom: .6rem; }
+      .check-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .3rem; }
+      .check-list label { display: flex; align-items: center; gap: .55rem; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: .5rem .65rem; cursor: pointer; font-size: .92rem; min-height: 2.6rem; }
+      .check-list input[type="checkbox"] { width: 1.15rem; height: 1.15rem; accent-color: var(--accent); flex: none; }
+      .form-row { display: flex; gap: .7rem; flex-wrap: wrap; align-items: end; margin-bottom: 1rem; }
+      .form-row .field label { display: block; margin-bottom: .3rem; }
+      .admin-students { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .45rem; }
+      .admin-students li { display: flex; gap: .5rem; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 11px; padding: .45rem .6rem; flex-wrap: wrap; }
+      .admin-students input { flex: 1 1 170px; }
+      .icon-btn { border: 1.5px solid var(--border); background: var(--surface2); border-radius: 9px; min-width: 2.6rem; min-height: 2.6rem; font-weight: 800; color: var(--text); padding: .3rem .6rem; }
+      .icon-btn.danger { color: var(--danger); border-color: var(--danger); }
+      .section-block { margin-bottom: 1.3rem; }
+      .section-block > h3 { color: var(--accent); margin: 0 0 .6rem; font-size: 1.05rem; }
+      .admin-subtabs { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+      .admin-subtabs .tab-btn.active { background: var(--header); border-color: var(--header); color: #fff; }
+
+      #toast { position: fixed; bottom: 1.2rem; inset-inline-start: 50%; transform: translateX(50%) translateY(20px); background: var(--header); color: #fff; border-radius: 12px; padding: .7rem 1.2rem; font-weight: 800; box-shadow: 0 8px 24px rgba(0,0,0,.3); opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; z-index: 80; max-width: 92vw; text-align: center; }
+      [dir="rtl"] #toast { transform: translateX(50%) translateY(20px); }
+      #toast.show { opacity: 1; transform: translateX(50%) translateY(0); }
+      #toast.err { background: var(--absent); }
+
+      @media (max-width: 820px) {
+        .att-layout { grid-template-columns: 1fr; }
+        .sections-panel { position: static; }
+        .teacher-card { grid-template-columns: 1fr; }
+        .admin-grid { grid-template-columns: 1fr; }
+        .editor-grid { grid-template-columns: 1fr; }
+        .wrap { padding: .85rem; }
+        .topbar .school { font-size: .95rem; }
+      }
+
+      .rep-table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+      .rep-table th { text-align: right; padding: .5rem .6rem; border-bottom: 2px solid var(--border, #e5e7eb); color: var(--muted, #64748b); font-size: .85rem; }
+      .rep-table td { padding: .5rem .6rem; border-bottom: 1px solid var(--border, #e5e7eb); }
+      .rep-table tr:hover td { background: rgba(127, 127, 127, .06); }
+
+      /* ===== Premium polish + section timetable (2026-11-20) ===== */
+      :root { --gold: #c9a24b; --gold2: #e6c87a; --gold-soft: rgba(201, 162, 75, .13); }
+      @media (prefers-color-scheme: dark) { :root { --gold: #d9b45c; --gold2: #ecd28d; } }
+      body { background: linear-gradient(180deg, #e7edf3 0, var(--bg) 260px); }
+      @media (prefers-color-scheme: dark) { body { background: linear-gradient(180deg, #0e1822 0, var(--bg) 260px); } }
+      ::selection { background: var(--gold-soft); }
+      .topbar { background: linear-gradient(135deg, #082a46 0%, var(--header) 48%, #155a86 100%); border-bottom: 3px solid var(--gold); padding: 1rem 1.1rem; }
+      .topbar .school { font-size: 1.18rem; }
+      .brand-badge { width: 47px; height: 47px; flex: none; border-radius: 13px; background: rgba(255, 255, 255, .1); box-shadow: 0 0 0 2px var(--gold), 0 6px 14px rgba(0, 0, 0, .25); display: flex; align-items: center; justify-content: center; color: #fff; }
+      .btn { box-shadow: 0 1px 2px rgba(16, 41, 63, .1); }
+      .btn-primary { background: linear-gradient(180deg, #1473ab, var(--accent) 55%, var(--accent-dark)); box-shadow: 0 3px 10px rgba(13, 92, 140, .3); }
+      .btn-primary:hover { background: linear-gradient(180deg, #1473ab, var(--accent-dark)); filter: brightness(1.06); }
+      .card { border-radius: 16px; box-shadow: 0 2px 6px rgba(16, 41, 63, .07), 0 12px 28px rgba(16, 41, 63, .07); }
+      .card h2 { position: relative; padding-bottom: .5rem; border-bottom: 1px solid var(--border); }
+      .card h2::after { content: ""; position: absolute; bottom: -1.5px; inset-inline-start: 0; width: 54px; height: 3px; border-radius: 3px; background: linear-gradient(90deg, var(--gold), var(--gold2)); }
+      .tab-btn { border-radius: 999px; padding: .5rem 1.15rem; box-shadow: var(--shadow); }
+      .tab-btn.active { background: linear-gradient(180deg, #1473ab, var(--accent-dark)); border-color: var(--accent-dark); box-shadow: 0 4px 12px rgba(13, 92, 140, .32); }
+      .section-item.active { background: linear-gradient(180deg, #1473ab, var(--accent-dark)); }
+      .stat { border-top: 3px solid var(--gold); border-radius: 16px; }
+      .stat .big { color: var(--accent); }
+      #loginView { background: radial-gradient(1100px 520px at 50% -10%, #17557e 0%, #0d2f49 55%, #081c2e 100%); }
+      .login-card { border-radius: 22px; border-top: 4px solid var(--gold); box-shadow: 0 20px 46px rgba(4, 24, 40, .45); padding: 2.3rem 2rem; }
+      .login-card .school-badge { background: linear-gradient(160deg, #155a86, #082a46); box-shadow: 0 0 0 3px var(--gold), 0 12px 24px rgba(8, 42, 70, .4); width: 74px; height: 74px; border-radius: 20px; }
+      .login-card h1 { font-size: 1.55rem; }
+      .student-row { transition: box-shadow .15s, border-color .15s; }
+      .student-row:hover { border-color: var(--accent); box-shadow: 0 3px 10px rgba(16, 41, 63, .09); }
+      input, select { border-radius: 12px; }
+      .app-footer { text-align: center; color: var(--dim); font-size: .85rem; font-weight: 600; padding: 1.5rem 0 .5rem; }
+      .app-footer .gold-line { width: 64px; height: 3px; border-radius: 3px; background: linear-gradient(90deg, var(--gold), var(--gold2)); margin: 0 auto .6rem; }
+      .sched-wrap { overflow-x: auto; }
+      .sched-table { width: 100%; min-width: 660px; border-collapse: separate; border-spacing: 0; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+      .sched-table th { background: var(--header); color: #fff; font-family: "Cairo", sans-serif; font-weight: 800; padding: .6rem .45rem; font-size: .95rem; }
+      .sched-table th.today { background: var(--gold); color: #241a00; }
+      .sched-table td { border-top: 1px solid var(--border); padding: .5rem .45rem; text-align: center; vertical-align: middle; background: var(--surface); }
+      .sched-table td.per { background: var(--surface2); font-weight: 800; font-family: "Cairo", sans-serif; white-space: nowrap; width: 76px; }
+      .sched-table td.today { background: var(--gold-soft); }
+      .sched-table .subj { display: block; font-weight: 800; font-size: .93rem; }
+      .sched-table .tch { display: block; color: var(--dim); font-size: .79rem; font-weight: 600; margin-top: .1rem; }
+      .sched-table .free { color: var(--dim); opacity: .5; }
+
+      /* ===== Printable colored roster (PDF via print) ===== */
+      #printArea { display: none; }
+      @media print {
+        body * { visibility: hidden; }
+        #printArea, #printArea * { visibility: visible; }
+        #printArea {
+          display: block; position: absolute; inset: 0; padding: 10mm;
+          background: #fff; color: #111;
+          -webkit-print-color-adjust: exact; print-color-adjust: exact;
+        }
+        @page { margin: 8mm; }
+      }
+      .pr-head { background: #1e3a5f; color: #fff; border-radius: 10px; padding: 14px 18px; margin-bottom: 12px; }
+      .pr-head h1 { margin: 0 0 4px; font-size: 20px; }
+      .pr-head h2 { margin: 0; font-size: 15px; font-weight: 600; opacity: .92; }
+      .pr-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+      .pr-chip { border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 700; background: #eef2f7; color: #1e3a5f; }
+      .pr-chip.p { background: #dcfce7; color: #166534; }
+      .pr-chip.a { background: #fee2e2; color: #991b1b; }
+      .pr-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+      .pr-table th { background: #1e3a5f; color: #fff; padding: 7px 10px; text-align: right; }
+      .pr-table td { padding: 6px 10px; border-bottom: 1px solid #e5e7eb; }
+      .pr-table tr:nth-child(even) td { background: #f8fafc; }
+      .pr-badge { display: inline-block; border-radius: 999px; padding: 2px 12px; font-weight: 700; font-size: 12.5px; }
+      .pr-badge.p { background: #dcfce7; color: #166534; }
+      .pr-badge.a { background: #fee2e2; color: #991b1b; }
+      .pr-badge.n { background: #e5e7eb; color: #374151; }
+      .pr-foot { margin-top: 10px; font-size: 12px; color: #6b7280; }
+
+      /* ===== Share-out bar (after Excel export) + share-in notices ===== */
+      #shareOutBar { position: fixed; left: 50%; transform: translateX(-50%) translateY(160%); bottom: calc(.8rem + env(safe-area-inset-bottom)); z-index: 1200; display: flex; align-items: center; gap: .6rem; background: var(--header); color: var(--header-ink); border-radius: 999px; padding: .55rem .9rem; box-shadow: 0 8px 24px rgba(16, 41, 63, .28); font-weight: 700; font-size: .92rem; max-width: min(94vw, 560px); transition: transform .25s ease; }
+      #shareOutBar.show { transform: translateX(-50%) translateY(0); }
+      #shareOutBar .fname { color: var(--header-dim); font-weight: 600; font-size: .82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 170px; }
+      #shareOutBar button { border: 0; cursor: pointer; font-family: inherit; }
+      #shareOutBar .share-btn { background: var(--gold, #c9a227); color: #241a00; border-radius: 999px; padding: .4rem .9rem; font-weight: 800; font-size: .9rem; white-space: nowrap; }
+      #shareOutBar .close-btn { background: transparent; color: var(--header-ink); font-size: 1rem; padding: .2rem .35rem; line-height: 1; }
+      #shareNotices { position: fixed; top: calc(.6rem + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 1200; width: min(94vw, 560px); display: flex; flex-direction: column; gap: .5rem; }
+      .share-notice { background: var(--surface); color: var(--text); border: 1.5px solid var(--gold, #c9a227); border-radius: 12px; box-shadow: var(--shadow); padding: .7rem .9rem; display: flex; align-items: flex-start; gap: .6rem; font-size: .92rem; font-weight: 600; }
+      .share-notice .close-btn { margin-inline-start: auto; background: transparent; border: 0; cursor: pointer; font-size: 1rem; color: var(--dim); padding: 0 .2rem; line-height: 1.2; font-family: inherit; flex: none; }
+
+      /* ===== Colored per-lesson absence print (PDF) ===== */
+      .pr-head.lesson { background: linear-gradient(135deg, #10293f 0%, #1e3a5f 70%); border-bottom: 4px solid #c9a227; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .pr-table.lesson thead th { background: #10293f; border-bottom: 3px solid #c9a227; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .pr-table.lesson tbody tr:nth-child(even) td { background: #eef3f8; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .pr-none { text-align: center; font-size: 1.05rem; font-weight: 800; color: #166534; padding: 1.2rem 0 .4rem; }
+    </style>
+  </head>
+  <body>
+    <!-- Loading / fatal error overlay -->
+    <div id="overlay">
+      <div class="spinner" id="overlaySpinner"></div>
+      <div id="overlayText" style="font-weight:800">جارٍ الاتصال بقاعدة البيانات المركزية…</div>
+      <div class="error-box" id="overlayError" style="display:none">
+        <strong style="font-size:1.05rem">تعذّر الاتصال بقاعدة البيانات</strong>
+        <p>تحقق من اتصال الإنترنت ثم حاول مرة أخرى. إذا استمرت المشكلة، أخبر إدارة المدرسة.</p>
+        <button class="btn btn-primary" id="retryBtn" type="button">إعادة المحاولة</button>
+      </div>
+    </div>
+
+    <!-- Login -->
+    <main id="loginView" style="display:none">
+      <form class="login-card" id="loginForm">
+        <div class="school-badge" aria-hidden="true">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 9 12 4 2 9l10 5 10-5z"/><path d="M6 11.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-4.5"/><path d="M22 9v5"/></svg>
+        </div>
+        <h1>ثانوية منارات المجد الأهلية</h1>
+        <p class="sub">نظام الحضور والغياب — تسجيل الدخول</p>
+        <div class="login-err" id="loginErr"></div>
+        <div class="field">
+          <label for="loginName">الاسم</label>
+          <select id="loginName" required></select>
+        </div>
+        <div class="field">
+          <label for="loginPass">كلمة المرور</label>
+          <input id="loginPass" type="password" inputmode="numeric" autocomplete="current-password" placeholder="كلمة المرور الخاصة بك" required />
+        </div>
+        <button class="btn btn-primary btn-block" type="submit" style="min-height:3rem;font-size:1.05rem">دخول</button>
+      </form>
+    </main>
+
+    <!-- App -->
+    <div id="appView">
+      <header class="topbar">
+        <div class="topbar-inner">
+          <div class="brand-badge" aria-hidden="true">
+            <svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 9 12 4 2 9l10 5 10-5z"/><path d="M6 11.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-4.5"/><path d="M22 9v5"/></svg>
+          </div>
+          <div>
+            <div class="school">ثانوية منارات المجد الأهلية</div>
+            <div style="color:var(--header-dim);font-size:.85rem;font-weight:600">نظام الحضور والغياب المركزي</div>
+          </div>
+          <div class="who">
+            <span class="name" id="whoName"></span>
+            <span class="role-chip" id="whoRole"></span>
+            <button class="logout-btn" id="logoutBtn" type="button">تسجيل الخروج</button>
+          </div>
+        </div>
+      </header>
+      <div class="wrap">
+        <nav class="tabs" id="tabs"></nav>
+        <section id="tabContent"></section>
+        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي</footer>
+      </div>
+    </div>
+
+    <div id="printArea"></div>
+    <div id="toast" role="status"></div>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script>
+      "use strict";
+      /* ================= Supabase backend ================= */
+      var SB_URL = "https://jeyjxvjhimkfuwunjdil.supabase.co/rest/v1/";
+      var SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpleWp4dmpoaW1rZnV3dW5qZGlsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5NDA5NzQsImV4cCI6MjExMDUxNjk3NH0.QQxvNk7RyeOEBxKEEkOpgwxlKZBx9yGAljM0UPjSe2c";
+
+      function api(path, opts) {
+        opts = opts || {};
+        var headers = { apikey: SB_KEY, Authorization: "Bearer " + SB_KEY };
+        if (opts.body !== undefined) headers["Content-Type"] = "application/json";
+        if (opts.prefer) headers["Prefer"] = opts.prefer;
+        return fetch(SB_URL + path, {
+          method: opts.method || "GET",
+          headers: headers,
+          body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined
+        }).then(function (r) {
+          if (!r.ok) {
+            return r.text().then(function (t) { throw new Error("HTTP " + r.status + " " + t.slice(0, 200)); });
+          }
+          return r.text().then(function (t) { return t ? JSON.parse(t) : null; });
+        });
+      }
+
+      /* ================= Sections & seed data ================= */
+      var SECTIONS = [
+        "الأول الثانوي شعبة 1", "الأول الثانوي شعبة 2", "الأول الثانوي شعبة 3",
+        "الثاني الثانوي شعبة 1", "الثاني الثانوي شعبة 2", "الثاني الثانوي شعبة 3",
+        "الثالث الثانوي شعبة 1", "الثالث الثانوي شعبة 2", "الثالث الثانوي شعبة 3", "الثالث الثانوي شعبة 4"
+      ];
+      var A = SECTIONS.slice(0, 3), B12 = SECTIONS.slice(3, 5), B3 = [SECTIONS[5]], C = SECTIONS.slice(6, 10);
+      function cat() { var out = []; for (var i = 0; i < arguments.length; i++) out = out.concat(arguments[i]); return out; }
+
+      var SEED_PEOPLE = [
+        { name: "امام عباس",       role: "teacher", password: "14", sections: SECTIONS.slice() },
+        { name: "احمد خليفه",      role: "teacher", password: "27", sections: cat(A, B12) },
+        { name: "ياسين فتحي",      role: "teacher", password: "35", sections: cat(C, B12) },
+        { name: "احمد يوسف",       role: "teacher", password: "42", sections: SECTIONS.slice() },
+        { name: "اسامه قدري",      role: "teacher", password: "58", sections: cat(A, B12) },
+        { name: "محمود حمدان",     role: "teacher", password: "63", sections: cat(A, B3) },
+        { name: "محمود الشاعر",    role: "teacher", password: "71", sections: cat(C, B3) },
+        { name: "اشرف فتحي",       role: "teacher", password: "86", sections: cat(B3, C) },
+        { name: "طلعت عبدالرحمن", role: "teacher", password: "19", sections: cat(A, B3) },
+        { name: "محمود مرسي",      role: "teacher", password: "24", sections: cat(C, B3) },
+        { name: "حفص النجار",      role: "teacher", password: "39", sections: cat(C, B12) },
+        { name: "ابراهيم عشوي",    role: "teacher", password: "47", sections: cat(A, B12) },
+        { name: "غازي الذبالي",    role: "teacher", password: "52", sections: cat(C, B3) },
+        { name: "جابر عسيري",      role: "teacher", password: "68", sections: cat(C, B12) },
+        { name: "وائل الجندي",     role: "teacher", password: "74", sections: cat(C, B12) },
+        { name: "عبدالله وهان",    role: "admin",   password: "83", sections: SECTIONS.slice() },
+        { name: "عبدالرحمن عقدي",  role: "admin",   password: "91", sections: SECTIONS.slice() }
+      ];
+
+      var SEED_STUDENTS_BY_SECTION = {"الأول الثانوي شعبة 1": ["احمد عثمان علاقي", "احمد مجلي كريري", "أنس محسن آل محسن", "اياد هادي حمق", "أيهم احمد سويدي", "سامي مهند زيلعي", "سعود علي القحطاني", "سعيد عبدالله الغامدي", "سعيد عبدالله المنتشري", "عبدالرحمن ابراهيم شماخي", "عبدالرحمن محمد يحيى", "عبدالعزيز فهد الامير", "عبدالله عبدالخالق صالح", "عبدالله محمد حدادي", "عبدالله مهند باصهي", "عبدالمجيد عبدالرحمن شماخي", "عثمان ابراهيم نامس", "عمر يحي القحطاني", "فهد سلطان هزازي", "مؤيد خالد الشهري", "محمد ابراهيم غاشم", "محمد حسين خصوي", "محمد عبدالله ال شريم", "محمد عصام عريشي", "محمد ماجد اللغبي", "مشاري معاذ الاسمري", "مشعل عبدالله الشهراني", "معاذ موسي الفيفي", "نايف خالد عسيري", "هتان محمد آل صمغان", "وسيم سرحان عسيري", "يزن محمد الحصني", "يزيد يحي كعبي"], "الأول الثانوي شعبة 2": ["ابراهيم طاهر علي عمير", "احمد بشرى عبدالكريم عبدالرحيم", "أمجد عبدالعزيز يعقوب آل ابراهيم", "باسل محمد عبدالرحمن العلياني", "بتال تركي بن خلف الزهراني", "جاد أحمد بن حيدر أبوذياب", "حمد بسام حمد الدبيان", "رزين عبدالله يحي الفيفي", "رياض محمد احمد مقري", "ريان عبدالله حسين الحربي", "زياد حسن علي حمدي", "شرف حسن هادي آل الهادي", "عبد الله عادل السيد حسين", "عبدالرحمن عايض بن مغرم الغامدي", "عبدالله احمد يحي فقيهي", "عبدالله محمد بن عبدالله القحطاني", "عبدالمجيد حمود محمد عواجي", "عبدالمجيد عياد بن عالي الرشيدي", "فهد محمد فهد القرشي", "محمد حسين شبير البارقي", "محمد رائد شاوش حكمي", "محمد عبدالله بن محمد الشهراني", "محمد وليد مخضري زعكان", "نادر عبدالله احمد الفيفي", "ياسر بن حسين بن سعد بن محمد المغيدي", "يوسف ابراهيم سالم الدبيان", "يوسف احمد محمد خميس"], "الأول الثانوي شعبة 3": ["أحمد الفاضل احمد", "احمد مدني شحري", "اصيل محمد دحوك", "البراء يس عبد الله", "الوليد حسين صلام", "انس عبدالعزيز الغامدي", "اياد علي عتيني", "أيمن يحي ونيس", "جواد محمد حكمي", "سعيد بن سبيع بن الشهري", "عباده محمد علي الحافظ", "عبدالرحمن احمد ابوطالب", "عبدالرحمن احمد صيقل", "عبدالرحمن ممدوح عريشي", "علي محمد الحدقي", "فداء حسان العوض", "محمد جادالله احمد الطيب", "محمد عبدالجليل نصر", "ياسين ياسر حسن", "يزن ابراهيم العمري"], "الثاني الثانوي شعبة 1": ["ابراهيم ايمن ابراهيم عبدالله", "ابراهيم ظافر سعد القرني", "احمد رشيد احمد مرعي", "اسماعيل عصام ابراهيم مخيزن", "البراء راجح بن ابراهيم دايلي", "البراء يحي بن علي محنشي", "المؤيد حسين ابن علي الحمراني", "أنس علي احمد الاحمري", "تميم بندر محمد حلوي", "حسام حسن محمد الفيفي", "حسان حسن محمد الفيفي", "خالد سلطان منصور هزازي", "راشد محمد علي بارشيد", "راكان محمد مطر البقمي", "رياض علي شراز الغامدي", "زياد صالح ابن عبدالرحمن الغامدي", "عايد عياد بن عالي الرشيدي", "عبدالله محمد ابراهيم غالبي", "عبدالله محمد احمد مرعي", "علي بندر علي الزهراني", "علي عبد الناصر علي حسين", "فهد مريع عبده شراحيلي"], "الثاني الثانوي شعبة 2": ["احمد سيف الدين بابكر عبدالله", "أمير عبدالعزيز حسن ال حسن", "أنور زبير علي صديق", "ثامر علي عرشي حكمي", "خالد وليد علي ابوطالب", "سعود عبدالله سلمان الفيفي", "عبدالمحسن موسى حسن غزوانى", "عزام علوان بن محمد مباركي", "علي عبدالرحمن علي الرفاعي", "عمار ياسر قرموش مجربي", "عمر احمد محمد صغير", "عمر صلاح الدين الامين عبد الله", "فارس رياض عبده ايوب", "فيصل علي خالد البقمي", "ليث رامي جبر محمد", "محمد حسن محمد قحل", "محمد رشاد محمد عارف", "محمد عبده ابراهيم خرمي", "محمد علي بن محمد عسيري", "محمد وليد محمد المطيري", "وافي يوسف محمد العمري", "يحي عمر سعيد ناصيف", "يزن وجدي بن حسن قاسمي"], "الثاني الثانوي شعبة 3": ["احمد محمد المالكي", "انس عبدالله الفيفي", "أنس محمد الملقب زبيدي", "بتال سالم القحطاني", "بدر عاصم الحايك", "بدر عبدالله مسملي", "عبدالرحمن عبدالله احمد", "عبدالعزيز علي عبيري", "عبدالعزيز عوضه ال بوعجله", "عبدالله علي العمري", "محمد أحمد الريح", "محمد نادر حمود", "مراد احمد عبدلي", "مشعل معاذ الاسمري", "مصطفى احمد الزغبي", "هاشم محمد العلياني", "يزن ماجد شوايه"], "الثالث الثانوي شعبة 1": ["ابراهيم علي سويدي", "احمد ابراهيم غاشم", "احمد عبدالصمد ادم", "احمد عبده عامري", "الياس عبدالرحمن مدخلي", "ثامر عبدالرحمن الياسين", "حمد سعيد آل خمسان", "خالد علي سحاري", "رائد صالح الراجحي", "رائف نبيل علوي", "سامي رشاد جمل", "سعود شبيب الشهراني", "سعود عايد العصيمي", "سهيل رضوان رضوان", "عبدالرحمن ابراهيم أل الهادي", "عبدالكريم هادي حمق", "عبدالله سلطان شماخي", "عبدالله ماجد زيدان", "عزام هادي كريري", "غالب ابراهيم ابوهادي", "قصي عيسى عريشي", "مازن حسين ال مسعود", "محمد عبده عريشي", "مهند عمر غالب"], "الثالث الثانوي شعبة 2": ["ابراهيم محمد يوسف", "أجاد عبدالله علاقي", "أحمد علي عياشي", "البراء عبده مجممي", "خالد أحمد كعبي", "خالد احمد مشاري", "خالد عايض الغامدي", "ريان سعود عسيري", "ريان عبدالله كليبي", "سلمان احمد سالم", "عبدالرؤوف سلمان الفيفي", "عبدالرحمن حسين خصوي", "عبدالرحمن محمد الغباري", "عبدالرحمن محمد قشيش", "عبدالعزيز محمد بكري", "علي محمد بارشيد", "فيصل رائد حكمي", "ماهر منصور الزهراني", "محمد بن علوي بن الصافي", "محمد سامي عبده", "مشعل بن علي بن المالكي", "مياد صبري طبيقي", "نايف احمد البعلولي", "هتان حسين الناشري"], "الثالث الثانوي شعبة 3": ["ابراهيم وحيد زيد", "ادم احمد القصير", "الحسن عبدالرحمن مقشر", "الوليد حسين عقيلي", "اليزيد مدني آل عيسى", "أمير يحي صولان", "حسين عبدالله القحطاني", "خالد ساير عريبي", "خالد علي هندي", "رسيل محمد جعفر", "ريان حسام الدين على", "سعد حسن العمري", "طارق بن ممدوح عريشي", "طراش احمد ابراهيم", "عبد الله احمد رحاب", "عبدالعزيز محمد مهدي", "عبدالعزيز مهدي عسيس", "عبدالله حسن المالكي", "عبدالله رائد بركات", "علي بن محمد بن الصوري", "فايز بن عبدالرحمن بن آل فاهده", "محمد ايمن محمد متولي", "هاني يحي المالكي", "يحيى احمد زيدان", "يحيى محمد راجح"], "الثالث الثانوي شعبة 4": ["أحمد عبدالله حكمي", "أيهم أسامه مدخلي", "حمد تركي الدبيان", "خالد احمد عسيري", "خالد طاهر حكمي", "زياد ابراهيم الدبيان", "عبدالرحمن ايمن مدخلي", "عبدالرحمن عمر العبسي", "عبدالعزيز يحي المازني", "عبدالله خالد الشمراني", "علي عبدالله صميلي", "عيد ناصر القحطاني", "محمد احمد مقري", "محمد اسماعيل مباركي", "محمد بن بدر بن البقمي", "محمد رامي هادي", "محمد عبدالله الزهراني", "محمد علي مداوى ال عوض", "معتز ادريس بجوي", "يحيى محمد شطفان"]};
+
+      /* ================= State ================= */
+      /* ===== Weekly timetable (school aSc printouts, added 2026-11-20) =====
+         SCHEDULE[teacher] = rows of [weekday 0=Sun..4=Thu, period, section, subject] */
+      var SCHEDULE = {"جابر عسيري":[[0,6,"الأول الثانوي شعبة 3","قرآن"],[0,7,"الأول الثانوي شعبة 2","قرآن"],[1,6,"الثالث الثانوي شعبة 1","بحث ومصادر"],[1,7,"الأول الثانوي شعبة 1","قرآن"],[2,2,"الأول الثانوي شعبة 3","قرآن"],[2,3,"الثالث الثانوي شعبة 2","بحث ومصادر"],[2,6,"الأول الثانوي شعبة 2","قرآن"],[3,2,"الثالث الثانوي شعبة 2","بحث ومصادر"],[3,5,"الأول الثانوي شعبة 2","قرآن"],[3,6,"الأول الثانوي شعبة 1","قرآن"],[4,3,"الثالث الثانوي شعبة 1","بحث ومصادر"],[4,5,"الأول الثانوي شعبة 3","قرآن"],[4,6,"الأول الثانوي شعبة 1","قرآن"]],"طلعت عبدالرحمن":[[0,1,"الثاني الثانوي شعبة 3","تاريخ"],[0,2,"الثاني الثانوي شعبة 2","كفايات لغوية"],[0,3,"الثاني الثانوي شعبة 2","تاريخ"],[0,5,"الثاني الثانوي شعبة 3","كفايات لغوية"],[0,6,"الأول الثانوي شعبة 2","كفايات لغوية"],[1,2,"الثاني الثانوي شعبة 3","تاريخ"],[1,3,"الثاني الثانوي شعبة 1","كفايات لغوية"],[1,4,"الأول الثانوي شعبة 1","كفايات لغوية"],[1,5,"الثاني الثانوي شعبة 3","كفايات لغوية"],[1,6,"الأول الثانوي شعبة 3","كفايات لغوية"],[2,3,"الأول الثانوي شعبة 2","كفايات لغوية"],[2,4,"الثاني الثانوي شعبة 1","كفايات لغوية"],[2,6,"الثاني الثانوي شعبة 2","كفايات لغوية"],[3,1,"الثاني الثانوي شعبة 2","كفايات لغوية"],[3,3,"الأول الثانوي شعبة 1","كفايات لغوية"],[3,5,"الأول الثانوي شعبة 3","كفايات لغوية"],[3,6,"الثاني الثانوي شعبة 3","كفايات لغوية"],[4,1,"الأول الثانوي شعبة 1","كفايات لغوية"],[4,2,"الثاني الثانوي شعبة 1","كفايات لغوية"],[4,4,"الأول الثانوي شعبة 3","كفايات لغوية"],[4,5,"الثاني الثانوي شعبة 2","تاريخ"],[4,6,"الأول الثانوي شعبة 2","كفايات لغوية"]],"امام عباس":[[0,2,"الثالث الثانوي شعبة 2","تحصيلي رياضيات"],[0,4,"الثالث الثانوي شعبة 3","تحصيلي رياضيات"],[0,6,"الثاني الثانوي شعبة 1","قدرات كمي"],[0,7,"الأول الثانوي شعبة 3","تفكير ناقد"],[1,2,"الأول الثانوي شعبة 2","قدرات كمي"],[1,3,"الثالث الثانوي شعبة 4","تحصيلي رياضيات"],[1,5,"الثاني الثانوي شعبة 2","قدرات كمي"],[1,7,"الأول الثانوي شعبة 3","قدرات كمي"],[2,3,"الأول الثانوي شعبة 1","قدرات كمي"],[2,4,"الثالث الثانوي شعبة 1","تحصيلي رياضيات"],[3,4,"الأول الثانوي شعبة 1","قدرات كمي"],[3,5,"الثاني الثانوي شعبة 3","قدرات كمي"],[4,1,"الأول الثانوي شعبة 3","تفكير ناقد"],[4,2,"الثاني الثانوي شعبة 2","قدرات كمي"],[4,3,"الأول الثانوي شعبة 3","قدرات كمي"],[4,4,"الأول الثانوي شعبة 2","قدرات كمي"],[4,5,"الثاني الثانوي شعبة 1","قدرات كمي"],[4,6,"الثاني الثانوي شعبة 3","قدرات كمي"]],"محمود حمدان":[[0,1,"الأول الثانوي شعبة 2","رياضيات"],[0,2,"الثاني الثانوي شعبة 3","رياضيات"],[0,4,"الأول الثانوي شعبة 1","رياضيات"],[0,5,"الأول الثانوي شعبة 3","رياضيات"],[1,1,"الأول الثانوي شعبة 3","رياضيات"],[1,2,"الأول الثانوي شعبة 1","رياضيات"],[1,4,"الثاني الثانوي شعبة 3","رياضيات"],[1,5,"الأول الثانوي شعبة 2","رياضيات"],[2,1,"الأول الثانوي شعبة 1","رياضيات"],[2,2,"الثاني الثانوي شعبة 3","رياضيات"],[2,4,"الأول الثانوي شعبة 2","رياضيات"],[2,5,"الأول الثانوي شعبة 3","رياضيات"],[3,1,"الأول الثانوي شعبة 2","رياضيات"],[3,2,"الأول الثانوي شعبة 1","رياضيات"],[3,4,"الأول الثانوي شعبة 3","رياضيات"],[4,1,"الأول الثانوي شعبة 2","رياضيات"],[4,2,"الثاني الثانوي شعبة 3","رياضيات"],[4,4,"الأول الثانوي شعبة 1","رياضيات"],[4,6,"الأول الثانوي شعبة 3","رياضيات"]],"احمد خليفه":[[0,1,"الثاني الثانوي شعبة 2","لغة انجليزية"],[0,2,"الثاني الثانوي شعبة 1","لغة انجليزية"],[0,3,"الأول الثانوي شعبة 1","لغة انجليزية"],[0,4,"الأول الثانوي شعبة 3","لغة انجليزية"],[0,5,"الأول الثانوي شعبة 2","لغة انجليزية"],[1,1,"الأول الثانوي شعبة 2","لغة انجليزية"],[1,2,"الثاني الثانوي شعبة 1","لغة انجليزية"],[1,3,"الأول الثانوي شعبة 1","لغة انجليزية"],[1,5,"الأول الثانوي شعبة 3","لغة انجليزية"],[1,6,"الثاني الثانوي شعبة 2","لغة انجليزية"],[2,1,"الثاني الثانوي شعبة 2","لغة انجليزية"],[2,2,"الثاني الثانوي شعبة 1","لغة انجليزية"],[2,4,"الأول الثانوي شعبة 1","لغة انجليزية"],[2,5,"الأول الثانوي شعبة 2","لغة انجليزية"],[3,2,"الأول الثانوي شعبة 2","لغة انجليزية"],[3,3,"الثاني الثانوي شعبة 1","لغة انجليزية"],[3,5,"الثاني الثانوي شعبة 2","لغة انجليزية"],[3,6,"الأول الثانوي شعبة 3","لغة انجليزية"],[4,2,"الأول الثانوي شعبة 3","لغة انجليزية"],[4,3,"الثاني الثانوي شعبة 1","لغة انجليزية"],[4,5,"الأول الثانوي شعبة 1","لغة انجليزية"],[4,6,"الثاني الثانوي شعبة 2","لغة انجليزية"]],"اشرف فتحي":[[0,1,"الثالث الثانوي شعبة 1","لغة انجليزية"],[0,2,"الثالث الثانوي شعبة 3","لغة انجليزية"],[0,3,"الثالث الثانوي شعبة 4","لغة انجليزية"],[0,4,"الثاني الثانوي شعبة 3","لغة انجليزية"],[0,6,"الثالث الثانوي شعبة 4","بحث ومصادر"],[1,1,"الثاني الثانوي شعبة 1","تاريخ"],[1,3,"الثاني الثانوي شعبة 3","لغة انجليزية"],[1,5,"الثالث الثانوي شعبة 1","لغة انجليزية"],[1,6,"الثالث الثانوي شعبة 3","لغة انجليزية"],[2,1,"الثالث الثانوي شعبة 2","لغة انجليزية"],[2,3,"الثالث الثانوي شعبة 3","لغة انجليزية"],[2,4,"الثاني الثانوي شعبة 3","لغة انجليزية"],[2,6,"الثالث الثانوي شعبة 4","بحث ومصادر"],[3,1,"الثاني الثانوي شعبة 3","لغة انجليزية"],[3,2,"الثاني الثانوي شعبة 1","تاريخ"],[3,3,"الثالث الثانوي شعبة 2","لغة انجليزية"],[3,5,"الثالث الثانوي شعبة 4","لغة انجليزية"],[3,6,"الثالث الثانوي شعبة 3","بحث ومصادر"],[4,1,"الثاني الثانوي شعبة 3","لغة انجليزية"],[4,2,"الثالث الثانوي شعبة 4","لغة انجليزية"],[4,3,"الثالث الثانوي شعبة 2","لغة انجليزية"],[4,4,"الثالث الثانوي شعبة 1","لغة انجليزية"],[4,6,"الثالث الثانوي شعبة 3","بحث ومصادر"]],"ياسين فتحي":[[0,1,"الثالث الثانوي شعبة 4","كيمياء"],[0,3,"الثالث الثانوي شعبة 2","كيمياء"],[0,4,"الثاني الثانوي شعبة 2","فيزياء"],[0,5,"الثاني الثانوي شعبة 1","فيزياء"],[0,6,"الثالث الثانوي شعبة 1","كيمياء"],[1,1,"الثالث الثانوي شعبة 2","تحصيلي كيمياء"],[1,2,"الثالث الثانوي شعبة 3","تحصيلي كيمياء"],[1,3,"الثالث الثانوي شعبة 2","كيمياء"],[1,4,"الثالث الثانوي شعبة 1","كيمياء"],[1,5,"الثالث الثانوي شعبة 3","كيمياء"],[1,6,"الثاني الثانوي شعبة 1","فيزياء"],[2,1,"الثاني الثانوي شعبة 1","فيزياء"],[2,3,"الثاني الثانوي شعبة 2","فيزياء"],[2,5,"الثالث الثانوي شعبة 1","تحصيلي كيمياء"],[3,1,"الثالث الثانوي شعبة 4","كيمياء"],[3,3,"الثالث الثانوي شعبة 4","تحصيلي كيمياء"],[3,4,"الثالث الثانوي شعبة 3","كيمياء"],[3,5,"الثالث الثانوي شعبة 1","كيمياء"],[3,6,"الثاني الثانوي شعبة 2","فيزياء"],[4,1,"الثالث الثانوي شعبة 4","كيمياء"],[4,3,"الثالث الثانوي شعبة 3","كيمياء"],[4,4,"الثالث الثانوي شعبة 2","كيمياء"]],"محمود الشاعر":[[0,2,"الأول الثانوي شعبة 2","كيمياء"],[0,3,"الأول الثانوي شعبة 3","كيمياء"],[0,4,"الثاني الثانوي شعبة 1","كيمياء"],[0,5,"الأول الثانوي شعبة 1","كيمياء"],[0,6,"الثاني الثانوي شعبة 2","كيمياء"],[1,1,"الثاني الثانوي شعبة 3","كيمياء"],[1,4,"الثاني الثانوي شعبة 2","كيمياء"],[1,5,"الأول الثانوي شعبة 1","كيمياء"],[1,6,"الأول الثانوي شعبة 2","كيمياء"],[2,1,"الأول الثانوي شعبة 3","كيمياء"],[2,2,"الأول الثانوي شعبة 1","كيمياء"],[2,5,"الثاني الثانوي شعبة 3","كيمياء"],[2,6,"الثاني الثانوي شعبة 1","كيمياء"],[3,1,"الأول الثانوي شعبة 3","كيمياء"],[3,2,"الثاني الثانوي شعبة 3","كيمياء"],[3,4,"الثاني الثانوي شعبة 2","كيمياء"],[3,5,"الثاني الثانوي شعبة 1","كيمياء"],[4,1,"الثاني الثانوي شعبة 2","كيمياء"],[4,2,"الأول الثانوي شعبة 2","كيمياء"],[4,4,"الثاني الثانوي شعبة 1","كيمياء"],[4,5,"الثاني الثانوي شعبة 3","كيمياء"]],"غازي الذبالي":[[0,1,"الأول الثانوي شعبة 1","احياء"],[0,3,"الثاني الثانوي شعبة 3","احياء"],[0,5,"الثاني الثانوي شعبة 2","احياء"],[1,1,"الثاني الثانوي شعبة 2","احياء"],[1,4,"الأول الثانوي شعبة 2","احياء"],[1,5,"الثاني الثانوي شعبة 1","احياء"],[1,6,"الأول الثانوي شعبة 1","احياء"],[2,1,"الأول الثانوي شعبة 2","احياء"],[2,3,"الثاني الثانوي شعبة 3","احياء"],[2,4,"الثاني الثانوي شعبة 2","احياء"],[2,5,"الثاني الثانوي شعبة 1","احياء"],[3,2,"الثاني الثانوي شعبة 2","احياء"],[3,3,"الثاني الثانوي شعبة 3","احياء"],[3,5,"الأول الثانوي شعبة 1","احياء"],[3,6,"الثاني الثانوي شعبة 1","احياء"],[4,1,"الثاني الثانوي شعبة 1","احياء"],[4,3,"الأول الثانوي شعبة 2","احياء"],[4,4,"الثاني الثانوي شعبة 3","احياء"]],"محمود مرسي":[[0,1,"الثالث الثانوي شعبة 2","فيزياء"],[0,2,"الثالث الثانوي شعبة 1","فيزياء"],[0,3,"الثالث الثانوي شعبة 3","فيزياء"],[0,5,"الثالث الثانوي شعبة 4","فيزياء"],[1,1,"الثالث الثانوي شعبة 3","فيزياء"],[1,2,"الثالث الثانوي شعبة 1","فيزياء"],[1,4,"الثالث الثانوي شعبة 4","تحصيلي فيزياء"],[1,6,"الثالث الثانوي شعبة 2","فيزياء"],[2,1,"الثالث الثانوي شعبة 3","فيزياء"],[2,2,"الثالث الثانوي شعبة 2","تحصيلي فيزياء"],[2,3,"الثالث الثانوي شعبة 1","تحصيلي فيزياء"],[2,4,"الثالث الثانوي شعبة 2","فيزياء"],[2,5,"الثالث الثانوي شعبة 4","فيزياء"],[2,6,"الثاني الثانوي شعبة 3","فيزياء"],[3,1,"الثالث الثانوي شعبة 3","فيزياء"],[3,2,"الثالث الثانوي شعبة 4","فيزياء"],[3,4,"الثاني الثانوي شعبة 3","فيزياء"],[3,6,"الثالث الثانوي شعبة 1","فيزياء"],[4,1,"الثالث الثانوي شعبة 3","تحصيلي فيزياء"],[4,2,"الثالث الثانوي شعبة 1","فيزياء"],[4,3,"الثاني الثانوي شعبة 3","فيزياء"],[4,4,"الثالث الثانوي شعبة 4","فيزياء"],[4,5,"الثالث الثانوي شعبة 2","فيزياء"]],"احمد يوسف":[[0,2,"الأول الثانوي شعبة 3","قدرات لفظي"],[0,3,"الأول الثانوي شعبة 2","قدرات لفظي"],[0,4,"الثالث الثانوي شعبة 2","مهارات ادارية"],[0,5,"الثالث الثانوي شعبة 1","مهارات ادارية"],[0,6,"الثاني الثانوي شعبة 3","قدرات لفظي"],[1,1,"الأول الثانوي شعبة 1","قدرات لفظي"],[1,2,"الأول الثانوي شعبة 3","قدرات لفظي"],[1,3,"الثاني الثانوي شعبة 2","قدرات لفظي"],[1,4,"الثالث الثانوي شعبة 3","مهارات ادارية"],[1,5,"الثالث الثانوي شعبة 2","مهارات ادارية"],[1,6,"الثالث الثانوي شعبة 4","مهارات ادارية"],[2,1,"الثاني الثانوي شعبة 3","قدرات لفظي"],[2,2,"الثالث الثانوي شعبة 4","مهارات ادارية"],[2,3,"الثاني الثانوي شعبة 1","قدرات لفظي"],[2,4,"الثالث الثانوي شعبة 3","مهارات ادارية"],[2,6,"الثالث الثانوي شعبة 1","مهارات ادارية"],[3,1,"الثاني الثانوي شعبة 1","قدرات لفظي"],[3,3,"الأول الثانوي شعبة 2","قدرات لفظي"],[3,4,"الثالث الثانوي شعبة 1","مهارات ادارية"],[3,6,"الثالث الثانوي شعبة 2","مهارات ادارية"],[4,2,"الأول الثانوي شعبة 1","قدرات لفظي"],[4,3,"الثاني الثانوي شعبة 2","قدرات لفظي"],[4,5,"الثالث الثانوي شعبة 3","مهارات ادارية"],[4,6,"الثالث الثانوي شعبة 4","مهارات ادارية"]],"حفص النجار":[[0,1,"الثالث الثانوي شعبة 3","تقنية رقمية"],[0,2,"الأول الثانوي شعبة 1","تقنية رقمية"],[0,4,"الثالث الثانوي شعبة 1","تقنية رقمية"],[0,5,"الثالث الثانوي شعبة 2","تقنية رقمية"],[0,6,"الأول الثانوي شعبة 1","تفكير ناقد"],[1,1,"الثالث الثانوي شعبة 4","تقنية رقمية"],[1,3,"الأول الثانوي شعبة 2","تقنية رقمية"],[1,4,"الأول الثانوي شعبة 3","تقنية رقمية"],[1,7,"الأول الثانوي شعبة 2","تفكير ناقد"],[2,2,"الأول الثانوي شعبة 2","تقنية رقمية"],[2,3,"الأول الثانوي شعبة 3","تقنية رقمية"],[2,5,"الأول الثانوي شعبة 1","تفكير ناقد"],[2,6,"الأول الثانوي شعبة 1","تقنية رقمية"],[3,1,"الأول الثانوي شعبة 1","تقنية رقمية"],[3,3,"الأول الثانوي شعبة 3","تقنية رقمية"],[3,4,"الأول الثانوي شعبة 2","تفكير ناقد"],[4,1,"الثالث الثانوي شعبة 2","تقنية رقمية"],[4,3,"الثالث الثانوي شعبة 4","تقنية رقمية"],[4,4,"الثالث الثانوي شعبة 3","تقنية رقمية"],[4,5,"الأول الثانوي شعبة 2","تقنية رقمية"],[4,6,"الثالث الثانوي شعبة 1","تقنية رقمية"]],"ابراهيم عشوي":[[0,3,"الثاني الثانوي شعبة 1","نشاط"],[0,4,"الأول الثانوي شعبة 2","بدنية"],[0,6,"الثالث الثانوي شعبة 2","بدنية"],[0,7,"الأول الثانوي شعبة 1","بدنية"],[1,2,"الثالث الثانوي شعبة 4","بدنية"],[1,3,"الثالث الثانوي شعبة 3","نشاط"],[1,6,"الثاني الثانوي شعبة 3","نشاط"],[2,1,"الثالث الثانوي شعبة 4","بدنية"],[2,2,"الثالث الثانوي شعبة 1","بدنية"],[2,4,"الثالث الثانوي شعبة 4","نشاط"],[2,5,"الثاني الثانوي شعبة 2","نشاط"],[2,6,"الأول الثانوي شعبة 3","بدنية"],[3,2,"الأول الثانوي شعبة 3","بدنية"],[3,3,"الثالث الثانوي شعبة 1","بدنية"],[3,4,"الثالث الثانوي شعبة 2","نشاط"],[3,5,"الثالث الثانوي شعبة 3","بدنية"],[3,6,"الأول الثانوي شعبة 2","بدنية"],[4,2,"الثالث الثانوي شعبة 3","بدنية"],[4,3,"الأول الثانوي شعبة 1","بدنية"],[4,5,"الثالث الثانوي شعبة 1","نشاط"],[4,6,"الثالث الثانوي شعبة 2","بدنية"]],"اسامه قدري":[[0,1,"الأول الثانوي شعبة 3","احياء"],[0,4,"الثالث الثانوي شعبة 4","تحصيلي احياء"],[0,5,"الثالث الثانوي شعبة 3","علم الارض"],[1,1,"الثالث الثانوي شعبة 1","علم الارض"],[1,2,"الثالث الثانوي شعبة 2","علم الارض"],[1,3,"الأول الثانوي شعبة 3","احياء"],[1,4,"الثالث الثانوي شعبة 2","تحصيلي احياء"],[1,5,"الثالث الثانوي شعبة 4","علم الارض"],[2,1,"الثالث الثانوي شعبة 1","علم الارض"],[2,2,"الثالث الثانوي شعبة 3","تحصيلي احياء"],[2,3,"الثالث الثانوي شعبة 4","علم الارض"],[2,4,"الأول الثانوي شعبة 3","احياء"],[2,5,"الثالث الثانوي شعبة 3","علم الارض"],[2,6,"الثالث الثانوي شعبة 2","علم الارض"],[3,1,"الثالث الثانوي شعبة 1","علم الارض"],[3,2,"الثالث الثانوي شعبة 1","تحصيلي احياء"],[3,3,"الثالث الثانوي شعبة 3","علم الارض"],[3,4,"الثالث الثانوي شعبة 4","علم الارض"],[3,5,"الثالث الثانوي شعبة 2","علم الارض"]],"وائل الجندي":[[0,1,"الثاني الثانوي شعبة 1","رياضيات"],[0,2,"الثالث الثانوي شعبة 4","رياضيات"],[0,3,"الثالث الثانوي شعبة 1","رياضيات"],[0,6,"الثالث الثانوي شعبة 3","رياضيات"],[1,2,"الثاني الثانوي شعبة 2","رياضيات"],[1,3,"الثالث الثانوي شعبة 1","رياضيات"],[1,4,"الثاني الثانوي شعبة 1","رياضيات"],[2,2,"الثاني الثانوي شعبة 2","رياضيات"],[2,5,"الثالث الثانوي شعبة 2","رياضيات"],[2,6,"الثالث الثانوي شعبة 3","رياضيات"],[3,1,"الثالث الثانوي شعبة 2","رياضيات"],[3,2,"الثالث الثانوي شعبة 3","رياضيات"],[3,3,"الثاني الثانوي شعبة 2","رياضيات"],[3,4,"الثاني الثانوي شعبة 1","رياضيات"],[3,6,"الثالث الثانوي شعبة 4","رياضيات"],[4,1,"الثالث الثانوي شعبة 1","رياضيات"],[4,2,"الثالث الثانوي شعبة 2","رياضيات"],[4,4,"الثاني الثانوي شعبة 2","رياضيات"],[4,5,"الثالث الثانوي شعبة 4","رياضيات"],[4,6,"الثاني الثانوي شعبة 1","رياضيات"]]};
+      var DAY_NAMES = ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس"];
+      function weekdayIdx(dayStr) {
+        var g = new Date(dayStr + "T12:00:00").getDay();
+        return g <= 4 ? g : -1;
+      }
+      function lessonsFor(teacherName, dayStr) {
+        var w = weekdayIdx(dayStr);
+        if (w < 0) return [];
+        return (SCHEDULE[teacherName] || []).filter(function (L) { return L[0] === w; })
+          .slice().sort(function (a, b) { return a[1] - b[1]; });
+      }
+
+      var state = {
+        people: [], students: [], user: null,
+        tab: "students",
+        attDate: todayStr(), attSection: null, attMarks: {}, attTouched: {}, attLoadedDay: "", attLoadedSection: "", attPeriod: null, attSubject: null, repLessons: null, dayAbsLessons: null, schedSection: null,
+        tchDate: todayStr(), tchMarks: {}, tchLoadedDay: "", tchFocus: null, tchStudents: null, tchStuDate: todayStr(),
+        repDate: todayStr(), repRows: null, repSubject: null, repLoadedDay: "",
+        repAbsFrom: "2026-11-18", repAbsTo: todayStr(), repAbsMin: 2, repAbsSection: "", repAbsStudent: null, repAbsData: null,
+        histDay: "", histRows: null, histSection: "الكل",
+        adminSub: "people", adminPersonId: null, adminStudentSection: SECTIONS[0],
+        pendingShareImages: []
+      };
+
+      function todayStr() {
+        var d = new Date();
+        return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+      }
+      function esc(s) {
+        return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+      function $(id) { return document.getElementById(id); }
+      var toastTimer = null;
+      function toast(msg, isErr) {
+        var t = $("toast");
+        t.textContent = msg;
+        t.className = isErr ? "show err" : "show";
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { t.className = ""; }, 3200);
+      }
+      function studentsOf(section) { return state.students.filter(function (s) { return s.section === section; }); }
+      function mySections() {
+        if (!state.user) return [];
+        if (state.user.role === "admin") return SECTIONS.slice();
+        var set = {};
+        (state.user.sections || []).forEach(function (s) { set[s] = true; });
+        (SCHEDULE[state.user.name] || []).forEach(function (L) { set[L[2]] = true; });
+        return SECTIONS.filter(function (s) { return set[s]; });
+      }
+      function fmtDay(dayStr) {
+        if (!dayStr) return "";
+        var d = new Date(dayStr + "T12:00:00");
+        try { return d.toLocaleDateString("ar-EG", { weekday: "long", year: "numeric", month: "long", day: "numeric" }); }
+        catch (e) { return dayStr; }
+      }
+
+      /* ================= Boot: seed if empty, then load ================= */
+      function seedIfEmpty() {
+        return api("people?select=id&limit=1").then(function (rows) {
+          if (rows && rows.length) return null;
+          return api("people", { method: "POST", body: SEED_PEOPLE, prefer: "return=minimal" });
+        }).then(function () {
+          return api("students?select=id&limit=1");
+        }).then(function (rows) {
+          if (rows && rows.length) return null;
+          var flat = [];
+          SECTIONS.forEach(function (sec) {
+            (SEED_STUDENTS_BY_SECTION[sec] || []).forEach(function (name) { flat.push({ name: name, section: sec }); });
+          });
+          return api("students", { method: "POST", body: flat, prefer: "return=minimal" });
+        });
+      }
+      function loadAll() {
+        return Promise.all([
+          api("people?select=id,name,role,password,sections&order=id&limit=500"),
+          api("students?select=id,name,section&order=id&limit=1000")
+        ]).then(function (res) {
+          state.people = res[0] || [];
+          state.students = res[1] || [];
+        });
+      }
+      function boot() {
+        $("overlay").classList.remove("hidden");
+        $("overlaySpinner").style.display = "";
+        $("overlayText").style.display = "";
+        $("overlayError").style.display = "none";
+        seedIfEmpty().then(loadAll).then(function () {
+          $("overlay").classList.add("hidden");
+          buildLoginNames();
+          $("loginView").style.display = "flex";
+        }).catch(function (err) {
+          console.error(err);
+          $("overlaySpinner").style.display = "none";
+          $("overlayText").style.display = "none";
+          $("overlayError").style.display = "block";
+        });
+      }
+      $("retryBtn").addEventListener("click", boot);
+
+      /* ================= Login ================= */
+      function buildLoginNames() {
+        var sel = $("loginName");
+        sel.innerHTML = state.people.map(function (p) {
+          return '<option value="' + p.id + '">' + esc(p.name) + (p.role === "admin" ? " — إدارة" : "") + "</option>";
+        }).join("");
+      }
+      $("loginForm").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var id = Number($("loginName").value);
+        var pass = $("loginPass").value.trim();
+        var person = state.people.filter(function (p) { return p.id === id; })[0];
+        var err = $("loginErr");
+        if (!person || String(person.password) !== pass) {
+          err.textContent = "كلمة المرور غير صحيحة — تأكد منها وحاول مرة أخرى.";
+          err.classList.add("show");
+          return;
+        }
+        err.classList.remove("show");
+        $("loginPass").value = "";
+        state.user = person;
+        enterApp();
+      });
+      $("logoutBtn").addEventListener("click", function () {
+        state.user = null;
+        state.tab = "students";
+        $("appView").classList.remove("show");
+        buildLoginNames();
+        $("loginView").style.display = "flex";
+      });
+
+      function enterApp() {
+        $("loginView").style.display = "none";
+        $("appView").classList.add("show");
+        $("whoName").textContent = state.user.name;
+        $("whoRole").textContent = state.user.role === "admin"
+          ? (state.user.name === "عبدالرحمن عقدي" ? "مدير المدرسة" : state.user.name === "عبدالله وهان" ? "وكيل المدرسة" : "إدارة")
+          : "معلم";
+        state.tab = "students";
+        state.attPeriod = null; state.attSubject = null;
+        var mine = mySections();
+        state.attSection = mine.length ? mine[0] : null;
+        renderTabs();
+        renderTab();
+        processPendingShares();
+      }
+
+      /* ================= Tabs ================= */
+      function tabsFor() {
+        var t = [{ id: "students", label: "حضور الطلاب" }, { id: "sched", label: "📅 جدول الحصص" }];
+        if (state.user.role === "teacher") t.push({ id: "myatt", label: "حضوري وغيابي" });
+        if (state.user.role === "teacher") t.push({ id: "dayabs", label: "غياب اليوم" });
+        if (state.user.role === "admin") {
+          t.push({ id: "teachers", label: "حضور المعلمين" });
+          t.push({ id: "report", label: "تقرير المدير" });
+          t.push({ id: "repeat", label: "متابعة الغياب" });
+        }
+        t.push({ id: "history", label: "السجل والإحصائيات" });
+        if (state.user.role === "admin") t.push({ id: "admin", label: "الإدارة" });
+        return t;
+      }
+      function renderTabs() {
+        $("tabs").innerHTML = tabsFor().map(function (t) {
+          return '<button type="button" class="tab-btn' + (state.tab === t.id ? " active" : "") + '" data-tab="' + t.id + '">' + t.label + "</button>";
+        }).join("");
+        Array.prototype.forEach.call($("tabs").querySelectorAll("[data-tab]"), function (b) {
+          b.addEventListener("click", function () { state.tab = b.getAttribute("data-tab"); renderTabs(); renderTab(); });
+        });
+      }
+      function renderTab() {
+        if (state.tab === "students") renderStudentAtt();
+        else if (state.tab === "sched") renderSchedTab();
+        else if (state.tab === "myatt") renderMyAtt();
+        else if (state.tab === "dayabs") renderDayAbs();
+        else if (state.tab === "teachers") renderTeacherAtt();
+        else if (state.tab === "report") renderReport();
+        else if (state.tab === "repeat") renderRepeatAbs();
+        else if (state.tab === "history") renderHistory();
+        else if (state.tab === "admin") renderAdmin();
+      }
+
+      /* ================= Student attendance ================= */
+      function renderStudentAtt() {
+        state.ocrReview = null;
+        stopVoiceRec(true);
+        state.voice = null;
+        var mine = mySections();
+        if (!state.attSection || mine.indexOf(state.attSection) < 0) state.attSection = mine[0] || null;
+        var html = '<div class="toolbar"><div class="field"><label for="attDate">اليوم</label>' +
+          '<input type="date" id="attDate" value="' + state.attDate + '"></div>' +
+          '<div class="muted small" style="padding-bottom:.4rem">' + esc(fmtDay(state.attDate)) + "</div></div>";
+        if (state.user.role === "teacher") html += '<div id="lessonsPanel" style="margin-bottom:1rem"></div>';
+        if (state.user.role === "teacher") html += '<div class="card" style="margin-bottom:1rem"><h2 style="margin-top:0">📥 استيراد جماعي — كشوف فصولك كلها مرة واحدة</h2>' +
+          '<p class="muted small" style="margin-top:-.4rem">اختار ملفات الحاضرين (Excel أو CSV) بتاعة فصولك كلها مرة واحدة — كل ملف فيه الاسم الأول والأخير — والموقع هيتعرف على فصل كل ملف من أسماء الطلاب، ويعلّم اللي في الملف حاضر والباقي غايب، ويحفظ تلقائيًا لليوم المختار فوق.</p>' +
+          '<label class="btn btn-primary" for="bulkFile" style="cursor:pointer;margin:0">📥 اختيار الملفات…</label>' +
+          '<input type="file" id="bulkFile" accept=".xlsx,.xls,.csv" multiple style="display:none">' +
+          '<div id="bulkResults"></div></div>';
+        html += '<div class="att-layout">';
+        html += '<aside class="sections-panel"><h3>' + (state.user.role === "admin" ? "الفصول" : "فصولي") + '</h3><ul class="section-list">';
+        mine.forEach(function (sec) {
+          html += '<li><button type="button" class="section-item' + (sec === state.attSection ? " active" : "") + '" data-sec="' + esc(sec) + '">' +
+            '<span class="dot' + (studentsOf(sec).length ? "" : " none") + '"></span>' + esc(sec) +
+            '<span class="cnt">' + studentsOf(sec).length + " طالب</span></button></li>";
+        });
+        html += "</ul></aside>";
+        var attTitle = state.attSection ? esc(state.attSection) : "لا توجد فصول مسندة";
+        if (state.attPeriod) attTitle += " — الحصة " + state.attPeriod + (state.attSubject ? " · " + esc(state.attSubject) : "");
+        html += '<div class="card" id="attMain"><h2>' + attTitle + '</h2><div id="attBody"><p class="muted">جارٍ تحميل حضور اليوم…</p></div></div>';
+        html += "</div>";
+        $("tabContent").innerHTML = html;
+        $("attDate").addEventListener("change", function () { state.attDate = this.value; state.attPeriod = null; state.attSubject = null; renderStudentAtt(); });
+        Array.prototype.forEach.call(document.querySelectorAll("[data-sec]"), function (b) {
+          b.addEventListener("click", function () { state.attSection = b.getAttribute("data-sec"); state.attPeriod = null; state.attSubject = null; renderStudentAtt(); });
+        });
+        var bf = $("bulkFile");
+        if (bf) bf.addEventListener("change", function () {
+          if (this.files && this.files.length) bulkImportFiles(this.files);
+          this.value = "";
+        });
+        if (state.attSection) loadAttMarks();
+        if (state.user.role === "teacher") paintLessonsPanel();
+      }
+
+      /* ================= Today's scheduled lessons (per-lesson marking) ================= */
+      function paintLessonsPanel() {
+        var panel = $("lessonsPanel");
+        if (!panel || !state.user) return;
+        var w = weekdayIdx(state.attDate);
+        var lessons = lessonsFor(state.user.name, state.attDate);
+        if (w < 0) { panel.innerHTML = '<div class="card" style="margin:0"><p class="muted" style="margin:0">لا توجد حصص في هذا اليوم — الجمعة والسبت إجازة أسبوعية.</p></div>'; return; }
+        if (!lessons.length) { panel.innerHTML = '<div class="card" style="margin:0"><p class="muted" style="margin:0">لا توجد حصص مجدولة لك يوم ' + DAY_NAMES[w] + ' حسب جدول الحصص.</p></div>'; return; }
+        panel.innerHTML = '<div class="card" style="margin:0"><h2 style="margin-top:0">📚 حصصك يوم ' + DAY_NAMES[w] + " — " + lessons.length + ' حصص</h2><div id="lessonChips"><p class="muted small" style="margin:0">جارٍ التحقق من التحضير…</p></div></div>';
+        var day = state.attDate;
+        api("lesson_marks?select=period&teacher_name=eq." + encodeURIComponent(state.user.name) + "&day=eq." + day + "&limit=500")
+          .then(function (rows) {
+            if (state.attDate !== day || state.tab !== "students") return;
+            var done = {};
+            (rows || []).forEach(function (r) { done[r.period] = true; });
+            paintLessonChips(lessons, done);
+          })
+          .catch(function () { paintLessonChips(lessons, {}); });
+      }
+      function paintLessonChips(lessons, done) {
+        var box = $("lessonChips");
+        if (!box) return;
+        box.innerHTML = lessons.map(function (L, i) {
+          var isDone = !!done[L[1]];
+          var active = state.attPeriod === L[1] && state.attSection === L[2];
+          return '<button type="button" class="btn ' + (active ? "btn-primary" : "btn-ghost") + ' btn-sm" data-lesson="' + i + '" style="margin:0 0 .45rem .45rem;text-align:start">' +
+            "الحصة " + L[1] + " · " + esc(L[3]) + " · " + esc(L[2]) +
+            (isDone ? ' <span style="color:var(--present);font-weight:800">✓ تم التحضير</span>' : ' <span class="muted">— لم تُحضَّر بعد</span>') + "</button>";
+        }).join("");
+        Array.prototype.forEach.call(box.querySelectorAll("[data-lesson]"), function (b) {
+          b.addEventListener("click", function () {
+            var L = lessons[Number(b.getAttribute("data-lesson"))];
+            state.attSection = L[2]; state.attPeriod = L[1]; state.attSubject = L[3];
+            renderStudentAtt();
+          });
+        });
+      }
+      /* ================= Section timetable tab ================= */
+      function schedGrid(section) {
+        var grid = {};
+        Object.keys(SCHEDULE).forEach(function (tname) {
+          SCHEDULE[tname].forEach(function (L) {
+            if (L[2] !== section) return;
+            if (!grid[L[0]]) grid[L[0]] = {};
+            grid[L[0]][L[1]] = { subject: L[3], teacher: tname };
+          });
+        });
+        return grid;
+      }
+      function renderSchedTab() {
+        var avail = state.user.role === "admin" ? SECTIONS.slice() : mySections();
+        if (!state.schedSection || avail.indexOf(state.schedSection) < 0) state.schedSection = avail[0] || null;
+        var html = '<div class="card"><h2>📅 جدول حصص الشُّعب — الأسبوع الدراسي</h2>';
+        if (!state.schedSection) { html += '<p class="muted">لا توجد شُعب متاحة لك.</p></div>'; $("tabContent").innerHTML = html; return; }
+        html += '<div class="day-chips" style="margin-bottom:1rem">' + avail.map(function (s) {
+          return '<button type="button" class="day-chip' + (s === state.schedSection ? " active" : "") + '" data-sched="' + esc(s) + '">' + esc(s) + "</button>";
+        }).join("") + "</div>";
+        var grid = schedGrid(state.schedSection);
+        var todayIdx = weekdayIdx(todayStr());
+        var total = 0;
+        html += '<div class="sched-wrap"><table class="sched-table"><thead><tr><th>الحصة</th>' +
+          DAY_NAMES.map(function (dn, w) { return '<th class="' + (w === todayIdx ? "today" : "") + '">' + dn + (w === todayIdx ? " • اليوم" : "") + "</th>"; }).join("") + "</tr></thead><tbody>";
+        for (var p = 1; p <= 7; p++) {
+          html += '<tr><td class="per">الحصة ' + p + "</td>";
+          for (var w = 0; w < 5; w++) {
+            var cell = grid[w] && grid[w][p];
+            if (cell) { total++; html += '<td class="' + (w === todayIdx ? "today" : "") + '"><span class="subj">' + esc(cell.subject) + '</span><span class="tch">' + esc(cell.teacher) + "</span></td>"; }
+            else html += '<td class="' + (w === todayIdx ? "today" : "") + '"><span class="free">—</span></td>';
+          }
+          html += "</tr>";
+        }
+        html += "</tbody></table></div>";
+        html += '<div class="save-bar"><span class="muted small">إجمالي حصص الشعبة أسبوعيًا: <b>' + total + '</b> حصة — جدول ثابت من جداول المدرسة الرسمية (الأحد–الخميس).</span>' +
+          '<button type="button" class="btn btn-ghost btn-sm" id="printSched" style="margin-inline-start:auto">🖨 طباعة الجدول</button></div></div>';
+        $("tabContent").innerHTML = html;
+        Array.prototype.forEach.call(document.querySelectorAll("[data-sched]"), function (b) {
+          b.addEventListener("click", function () { state.schedSection = b.getAttribute("data-sched"); renderSchedTab(); });
+        });
+        $("printSched").addEventListener("click", printSchedTable);
+      }
+      function printSchedTable() {
+        var grid = schedGrid(state.schedSection);
+        var h = '<div class="pr-head"><h1>ثانوية منارات المجد الأهلية</h1><h2>جدول الحصص الأسبوعي — ' + esc(state.schedSection) + '</h2></div>';
+        h += '<table class="pr-table"><tr><th>الحصة</th>' + DAY_NAMES.map(function (dn) { return "<th>" + dn + "</th>"; }).join("") + "</tr>";
+        for (var p = 1; p <= 7; p++) {
+          h += "<tr><td><b>الحصة " + p + "</b></td>";
+          for (var w = 0; w < 5; w++) {
+            var cell = grid[w] && grid[w][p];
+            h += "<td>" + (cell ? "<b>" + esc(cell.subject) + '</b><br><span style="color:#555;font-size:12px">' + esc(cell.teacher) + "</span>" : "—") + "</td>";
+          }
+          h += "</tr>";
+        }
+        h += '</table><p class="pr-foot">جدول ثابت من جداول الحصص الرسمية للمدرسة — الأحد إلى الخميس.</p>';
+        $("printArea").innerHTML = h;
+        window.print();
+      }
+
+      function loadAttMarks() {
+        var day = state.attDate, sec = state.attSection, per = state.attPeriod;
+        // A teacher's sheet is his OWN marking (from subject_marks); the admin sees the shared day record.
+        var url = state.user && state.user.role === "teacher"
+          ? (state.attPeriod
+            ? "lesson_marks?select=student_name,status&teacher_name=eq." + encodeURIComponent(state.user.name) + "&day=eq." + day + "&section=eq." + encodeURIComponent(sec) + "&period=eq." + state.attPeriod + "&limit=500"
+            : "subject_marks?select=student_name,status&teacher_name=eq." + encodeURIComponent(state.user.name) + "&day=eq." + day + "&section=eq." + encodeURIComponent(sec) + "&limit=500")
+          : "attendance?select=person_name,status&kind=eq.student&day=eq." + day + "&section=eq." + encodeURIComponent(sec) + "&limit=500";
+        api(url)
+          .then(function (rows) {
+            if (state.attDate !== day || state.attSection !== sec || state.attPeriod !== per || state.tab !== "students") return;
+            state.attMarks = {};
+            state.attTouched = {};
+            (rows || []).forEach(function (r) { state.attMarks[r.person_name || r.student_name] = r.status; });
+            state.attLoadedDay = day; state.attLoadedSection = sec;
+            paintAttStudents();
+          })
+          .catch(function () {
+            var b = $("attBody");
+            if (b) b.innerHTML = '<p style="color:var(--absent);font-weight:700">تعذّر تحميل بيانات اليوم — تحقق من الاتصال وحاول مجددًا.</p>';
+          });
+      }
+      function paintAttStudents() {
+        var body = $("attBody");
+        if (!body) return;
+        var list = studentsOf(state.attSection);
+        if (!list.length) { body.innerHTML = '<p class="muted">لا يوجد طلاب في هذه الشعبة بعد.</p>'; return; }
+        var isAdmin = !!(state.user && state.user.role === "admin");
+        var html = '<div id="ocrReviewBox"></div><div id="voiceBox"></div>' + (state.user && state.user.role === "teacher"
+          ? (state.attPeriod
+            ? '<p class="muted small" style="margin:0 0 .6rem">تحضير <b>الحصة ' + state.attPeriod + (state.attSubject ? " — " + esc(state.attSubject) : "") + '</b> حسب جدول الحصص: علّم طلاب الحصة واحفظ — الحفظ هنا بيحدّث ملخص يومك وتقرير المدير تلقائيًا. أو ارفع ملف الحاضرين من Teams وسيتم اعتمادهم وتغييب الباقي.</p>'
+            : '<p class="muted small" style="margin:0 0 .6rem">ورقة تحضيرك الخاصة: علّم طلابك في حصتك واحفظ — كل معلم له تحضيره لوحده، والمدير يقدر يشوف تحضيرك ده. أو ارفع ملف الحاضرين من Teams وسيتم اعتمادهم وتغييب الباقي تلقائيًا.</p>')
+          : (isAdmin
+            ? '<p class="muted small" style="margin:0 0 .6rem">👁️ <b>وضع المشاهدة للإدارة:</b> دي الحالات المسجّلة من المعلمين لهذه الشعبة في هذا اليوم. التحضير والتعليم يتم من حسابات المعلمين فقط — حساب الإدارة للإشراف والمتابعة والتقارير.</p>'
+            : "")) +
+          '<div class="toolbar" style="margin-bottom:.7rem">' +
+          (isAdmin ? "" :
+            '<button type="button" class="btn btn-ghost btn-sm" id="allPresent">الكل حاضر</button>' +
+            '<label class="btn btn-ghost btn-sm" for="importFile" style="cursor:pointer;margin:0">📥 استيراد الحاضرين من ملف (Excel)</label>' +
+            '<input type="file" id="importFile" accept=".xlsx,.xls,.csv" style="display:none">' +
+            '<label class="btn btn-ghost btn-sm" for="ocrFile" id="ocrLabel" style="cursor:pointer;margin:0">📷 استيراد من صور (سكرين شوت)</label>' +
+            '<input type="file" id="ocrFile" accept="image/*" multiple style="display:none">' +
+            '<button type="button" class="btn btn-ghost btn-sm" id="voiceBtn">🎤 تحضير صوتي</button>') +
+          '<button type="button" class="btn btn-ghost btn-sm" id="exportPdf">📄 كشف PDF</button>' +
+          (state.attPeriod ? '<button type="button" class="btn btn-ghost btn-sm" id="lessonPdf">📄 تصدير غياب الحصة PDF</button>' : '') +
+          '<span class="muted small" id="attCount"></span></div>';
+        html += '<ul class="student-list">';
+        list.forEach(function (s, i) {
+          var m = state.attMarks[s.name];
+          html += '<li class="student-row"><span class="num">' + (i + 1) + '</span><span class="sname">' + esc(s.name) + "</span>" +
+            (isAdmin
+              ? '<span class="mark-btns">' + (m === "حاضر"
+                  ? '<span class="mark-btn on-present" style="pointer-events:none">حاضر</span>'
+                  : (m === "غايب"
+                    ? '<span class="mark-btn on-absent" style="pointer-events:none">غايب</span>'
+                    : '<span class="muted small">لم يُسجَّل بعد</span>')) + "</span>"
+              : '<span class="mark-btns">' +
+                '<button type="button" class="mark-btn' + (m === "حاضر" ? " on-present" : "") + '" data-name="' + esc(s.name) + '" data-mark="حاضر">حاضر</button>' +
+                '<button type="button" class="mark-btn' + (m === "غايب" ? " on-absent" : "") + '" data-name="' + esc(s.name) + '" data-mark="غايب">غايب</button>' +
+                "</span>") +
+            "</li>";
+        });
+        html += "</ul>";
+        html += '<div class="save-bar">' +
+          (isAdmin ? "" : '<button type="button" class="btn btn-primary" id="saveAtt" style="min-height:3rem;padding-inline:1.6rem">' + (state.attPeriod ? "حفظ تحضير الحصة " + state.attPeriod : "حفظ الحضور") + '</button>') +
+          '<button type="button" class="btn btn-green" id="exportSectionBtn" style="min-height:3rem">تصدير غياب الفصل (Excel)</button><span class="save-msg" id="attMsg"></span></div>';
+        body.innerHTML = html;
+        updateAttCount();
+        if (!isAdmin) {
+          Array.prototype.forEach.call(body.querySelectorAll("[data-mark]"), function (b) {
+            b.addEventListener("click", function () {
+              state.attMarks[b.getAttribute("data-name")] = b.getAttribute("data-mark");
+              state.attTouched[b.getAttribute("data-name")] = true;
+              paintAttStudents();
+            });
+          });
+          $("allPresent").addEventListener("click", function () {
+            list.forEach(function (s) { state.attMarks[s.name] = "حاضر"; state.attTouched[s.name] = true; });
+            paintAttStudents();
+          });
+          var imp = $("importFile");
+          if (imp) imp.addEventListener("change", function () {
+            if (this.files && this.files[0]) importAttendanceFile(this.files[0]);
+            this.value = "";
+          });
+          var oc = $("ocrFile");
+          if (oc) oc.addEventListener("change", function () {
+            if (this.files && this.files.length) importScreenshotFiles(this.files);
+            this.value = "";
+          });
+          var olab = $("ocrLabel");
+          if (olab) olab.addEventListener("click", function (e) {
+            // Images shared into the app (share-in) are read directly instead of opening the picker.
+            if (state.pendingShareImages && state.pendingShareImages.length) {
+              e.preventDefault();
+              var sharedImgs = state.pendingShareImages;
+              state.pendingShareImages = [];
+              hideShareNotice("shareImgNotice");
+              importScreenshotFiles(sharedImgs);
+            }
+          });
+          var vb = $("voiceBtn");
+          if (vb) vb.addEventListener("click", openVoicePanel);
+          $("saveAtt").addEventListener("click", saveAtt);
+        }
+        var ep = $("exportPdf");
+        if (ep) ep.addEventListener("click", printRosterPdf);
+        var lp = $("lessonPdf");
+        if (lp) lp.addEventListener("click", exportCurrentLessonPdf);
+        $("exportSectionBtn").addEventListener("click", exportSectionExcel);
+        if (state.ocrReview && state.ocrReview.sec === state.attSection && state.ocrReview.day === state.attDate) paintOcrReview();
+        if (state.voice && (state.voice.sec !== state.attSection || state.voice.day !== state.attDate)) { stopVoiceRec(true); state.voice = null; }
+        if (state.voice) paintVoicePanel();
+      }
+      function exportSectionExcel() {
+        var day = state.attDate, sec = state.attSection;
+        var btn = $("exportSectionBtn");
+        btn.disabled = true;
+        api("attendance?select=person_name,status&kind=eq.student&day=eq." + day + "&section=eq." + encodeURIComponent(sec) + "&limit=500")
+          .then(function (rows) {
+            rows = rows || [];
+            if (!rows.length) {
+              toast("لا يوجد حضور محفوظ لهذا الفصل في هذا اليوم — احفظ الحضور أولًا ثم صدّر", true);
+              return;
+            }
+            var total = studentsOf(sec).length;
+            var present = rows.filter(function (r) { return r.status === "حاضر"; }).length;
+            var absent = rows.filter(function (r) { return r.status === "غايب"; });
+            var summary = [
+              ["ثانوية منارات المجد الأهلية — غياب فصل"],
+              ["الشعبة", sec],
+              ["التاريخ", day],
+              ["المعلم", state.user ? state.user.name : ""],
+              ["إجمالي طلاب الفصل", String(total)],
+              ["عدد الحاضرين", String(present)],
+              ["عدد الغائبين", String(absent.length)]
+            ];
+            var absentRows = [["اسم الطالب", "الحالة المسجلة"]];
+            absent.slice().sort(function (a, b) { return a.person_name.localeCompare(b.person_name, "ar"); })
+              .forEach(function (r) { absentRows.push([r.person_name, r.status]); });
+            if (absentRows.length === 1) absentRows.push(["لا يوجد طلاب غائبون في هذا اليوم", "—"]);
+            var blob = buildXlsxBlob([
+              { name: "ملخص الفصل", rows: summary, colWidths: [30, 30] },
+              { name: "الطلاب الغائبون", rows: absentRows, colWidths: [38, 18] }
+            ]);
+            downloadBlob(blob, "غياب-" + sec + "-" + day + ".xlsx");
+            toast("تم تنزيل ملف غياب الفصل");
+          })
+          .catch(function () { toast("تعذّر قراءة بيانات الفصل من قاعدة البيانات", true); })
+          .then(function () { btn.disabled = false; });
+      }
+      function updateAttCount() {
+        var el = $("attCount");
+        if (!el) return;
+        var list = studentsOf(state.attSection), marked = 0, absent = 0;
+        list.forEach(function (s) {
+          var m = state.attMarks[s.name];
+          if (m) marked++;
+          if (m === "غايب") absent++;
+        });
+        el.textContent = "تم تسجيل " + marked + " من " + list.length + (absent ? " — الغائبون: " + absent : "");
+      }
+      /* ================= Import present-students file (e.g. exported from Teams) ================= */
+      function normName(s) {
+        return String(s == null ? "" : s)
+          .replace(/[ً-ْـ]/g, "")
+          .replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
+          .replace(/\s+/g, " ").trim().toLowerCase();
+      }
+      function cleanTokens(s) {
+        var stop = { guest: 1, "ضيف": 1, organizer: 1, "منظم": 1, presenter: 1, attendee: 1 };
+        return normName(s).split(" ").map(function (t) {
+          return t.replace(/^[^a-z؀-ۿ]+|[^a-z؀-ۿ]+$/g, "");
+        }).filter(function (t) { return t && !stop[t]; });
+      }
+      function firstLastKey(full) {
+        var parts = cleanTokens(full);
+        if (!parts.length) return "";
+        return parts.length === 1 ? parts[0] : parts[0] + " " + parts[parts.length - 1];
+      }
+      function readImportRows(file) {
+        return new Promise(function (resolve, reject) {
+          if (/\.csv$/i.test(file.name)) {
+            var rd = new FileReader();
+            rd.onload = function () {
+              resolve(String(rd.result || "").split(/\r?\n/).map(function (line) { return line.split(/[,;\t]/); }));
+            };
+            rd.onerror = reject;
+            rd.readAsText(file);
+          } else {
+            if (typeof XLSX === "undefined") { reject(new Error("xlsx-missing")); return; }
+            var rd2 = new FileReader();
+            rd2.onload = function () {
+              try {
+                var wb = XLSX.read(new Uint8Array(rd2.result), { type: "array" });
+                var ws = wb.Sheets[wb.SheetNames[0]];
+                resolve(XLSX.utils.sheet_to_json(ws, { header: 1, raw: false }));
+              } catch (e) { reject(e); }
+            };
+            rd2.onerror = reject;
+            rd2.readAsArrayBuffer(file);
+          }
+        });
+      }
+      function importAttendanceFile(file) {
+        var sec = state.attSection;
+        var list = studentsOf(sec);
+        if (!list.length) return;
+        readImportRows(file).then(function (rows) {
+          applyImportedRows(rows, list, sec);
+        }).catch(function (e) {
+          if (e && e.message === "xlsx-missing") toast("تعذّر تحميل قارئ ملفات Excel — تحقق من الاتصال وحاول مجددًا", true);
+          else toast("تعذّر قراءة الملف — اتأكد إنه ملف Excel أو CSV سليم", true);
+        });
+      }
+      function applyImportedRows(rows, list, sec) {
+        if (state.tab !== "students" || state.attSection !== sec) { toast("اتغيّر الفصل قبل ما يخلص الاستيراد — افتح الفصل وحاول تاني", true); return; }
+        // Teams files carry first + last name only, so match the roster on that key
+        // (an exact full-name match also counts).
+        var fullSet = {}, keySet = {};
+        (rows || []).forEach(function (row) {
+          (row || []).forEach(function (cell) {
+            if (typeof cell !== "string") return;
+            var n = normName(cell);
+            if (!n) return;
+            fullSet[n] = true;
+            var k = firstLastKey(cell);
+            if (k) keySet[k] = true;
+          });
+        });
+        var present = 0;
+        var newMarks = {};
+        list.forEach(function (s) {
+          var hit = fullSet[normName(s.name)] || keySet[firstLastKey(s.name)];
+          newMarks[s.name] = hit ? "حاضر" : "غايب";
+          if (hit) present++;
+        });
+        if (!present) {
+          toast("ما لقيتش أي طالب من «" + sec + "» في الملف — اتأكد إن الملف فيه أسماء الحاضرين من نفس الفصل", true);
+          return;
+        }
+        state.attMarks = newMarks;
+        list.forEach(function (s) { state.attTouched[s.name] = true; });
+        paintAttStudents();
+        toast("تم اعتماد الملف: " + present + " حاضر — والباقي " + (list.length - present) + " غايب. جارٍ الحفظ تلقائيًا…");
+        saveAtt();
+      }
+
+      /* ================= Import from screenshots: AI vision reads the names, then match + review + save ================= */
+      function downscaleImage(file) {
+        return new Promise(function (resolve, reject) {
+          var url = URL.createObjectURL(file);
+          var img = new Image();
+          img.onload = function () {
+            var scale = Math.min(1, 1600 / img.naturalWidth);
+            if (scale >= 1) { URL.revokeObjectURL(url); resolve(file); return; }
+            var cv = document.createElement("canvas");
+            cv.width = Math.round(img.naturalWidth * scale);
+            cv.height = Math.round(img.naturalHeight * scale);
+            cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+            URL.revokeObjectURL(url);
+            cv.toBlob(function (b) { resolve(b || file); }, "image/png");
+          };
+          img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("img-load")); };
+          img.src = url;
+        });
+      }
+      function blobToDataUrl(blob) {
+        return new Promise(function (resolve, reject) {
+          var rd = new FileReader();
+          rd.onload = function () { resolve(String(rd.result || "")); };
+          rd.onerror = reject;
+          rd.readAsDataURL(blob);
+        });
+      }
+      /* Send one image to the ocr-names Edge Function (Gemini vision reads the names server-side). */
+      function ocrImageViaServer(file) {
+        return downscaleImage(file).then(blobToDataUrl).then(function (dataUrl) {
+          var comma = dataUrl.indexOf(",");
+          var mime = (dataUrl.slice(0, comma).match(/data:(.*?);/) || [])[1] || "image/png";
+          return fetch(SB_URL.replace("/rest/v1/", "/functions/v1/") + "ocr-names", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", apikey: SB_KEY, Authorization: "Bearer " + SB_KEY },
+            body: JSON.stringify({ image: dataUrl.slice(comma + 1), mime: mime })
+          }).then(function (r) {
+            return r.json().catch(function () { return {}; }).then(function (j) {
+              if (!r.ok) throw new Error((j && j.error) || ("fn-" + r.status));
+              return (j && j.names) || [];
+            });
+          });
+        });
+      }
+      function importScreenshotFiles(fileList) {
+        var sec = state.attSection, day = state.attDate;
+        var list = studentsOf(sec);
+        var files = Array.prototype.slice.call(fileList || []);
+        if (!list.length || !files.length) return;
+        var msg = $("attMsg");
+        var setMsg = function (t, isErr) {
+          if (msg) { msg.className = "save-msg" + (isErr ? " err" : ""); msg.textContent = t; }
+        };
+        var allNames = [];
+        var doneCount = 0, firstErr = null;
+        setMsg("جارٍ قراءة " + files.length + " صورة بالذكاء الاصطناعي…");
+        var chain = Promise.all(files.map(function (f) {
+          return ocrImageViaServer(f).then(function (names) {
+            allNames = allNames.concat(names || []);
+          }).catch(function (e) {
+            if (!firstErr) firstErr = e;
+          }).then(function () {
+            doneCount++;
+            setMsg("جارٍ قراءة الصور بالذكاء الاصطناعي… تمت " + doneCount + " من " + files.length);
+          });
+        })).then(function () {
+          if (!allNames.length && firstErr) throw firstErr;
+        });
+        chain.then(function () {
+          if (state.tab !== "students" || state.attSection !== sec || state.attDate !== day) {
+            toast("اتغيّر الفصل أو اليوم قبل ما تخلص قراءة الصور — حاول تاني", true);
+            return;
+          }
+          setMsg("");
+          var sets = nameSetsFromRows(allNames.map(function (n) { return [n]; }));
+          var marks = {}, matched = [];
+          list.forEach(function (s) {
+            var hit = sets.full[normName(s.name)] || sets.key[firstLastKey(s.name)];
+            marks[s.name] = hit ? "حاضر" : "غايب";
+            if (hit) matched.push(s.name);
+          });
+          if (!matched.length) {
+            toast("ما لقيتش أي طالب من «" + sec + "» في الصور — اتأكد إن الأسماء واضحة في السكرين شوت", true);
+            return;
+          }
+          state.ocrReview = { sec: sec, day: day, marks: marks, matched: matched, total: list.length };
+          paintOcrReview();
+        }).catch(function (e) {
+          setMsg("");
+          if (e && e.message === "missing-key") toast("قراءة الصور لسه محتاجة تفعيل من الإدارة (مفتاح الذكاء الاصطناعي) — استخدم استيراد ملف Excel مؤقتًا", true);
+          else toast("تعذّرت قراءة الصور — اتأكد من الاتصال وحاول مجددًا", true);
+        });
+      }
+      function paintOcrReview() {
+        var box = $("ocrReviewBox");
+        var rv = state.ocrReview;
+        if (!box || !rv) return;
+        var absent = rv.total - rv.matched.length;
+        box.innerHTML = '<div class="card" style="margin:0 0 .8rem;border:2px solid #c9a227">' +
+          '<h3 style="margin-top:0">📷 نتيجة قراءة الصور — ' + esc(rv.sec) + "</h3>" +
+          '<p class="muted small">البرنامج اتعرف على <b>' + rv.matched.length + '</b> طالب من الصور — دول هيتسجلوا <b>حاضر</b>، والباقي <b>' + absent + '</b> هيتسجلوا <b>غايب</b>. راجع الأسماء دي كويس قبل الحفظ، لأن قراءة الصور ممكن تغلط:</p>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:.35rem;margin-bottom:.8rem">' +
+          rv.matched.map(function (n) { return '<span class="pr-chip p">' + esc(n) + "</span>"; }).join("") +
+          "</div>" +
+          '<div class="save-bar"><button type="button" class="btn btn-primary" id="ocrConfirm">✓ اعتماد وحفظ</button>' +
+          '<button type="button" class="btn btn-ghost" id="ocrCancel">إلغاء</button></div></div>';
+        $("ocrCancel").addEventListener("click", function () {
+          state.ocrReview = null;
+          box.innerHTML = "";
+        });
+        $("ocrConfirm").addEventListener("click", function () {
+          var r = state.ocrReview;
+          if (!r) return;
+          state.ocrReview = null;
+          state.attMarks = r.marks;
+          studentsOf(r.sec).forEach(function (s) { state.attTouched[s.name] = true; });
+          paintAttStudents();
+          toast("تم اعتماد الصور: " + r.matched.length + " حاضر — والباقي " + (r.total - r.matched.length) + " غايب. جارٍ الحفظ تلقائيًا…");
+          saveAtt();
+        });
+      }
+
+      /* ================= Voice attendance: dictate names, matched to the roster ================= */
+      function voiceMatchNames(text, list) {
+        var norm = normName(text || "");
+        var toks = {};
+        cleanTokens(text || "").forEach(function (t) { toks[t] = true; });
+        var matched = [];
+        (list || []).forEach(function (s) {
+          var full = normName(s.name);
+          if (full && norm.indexOf(full) >= 0) { matched.push(s.name); return; }
+          var parts = cleanTokens(s.name);
+          if (parts.length >= 2 && toks[parts[0]] && toks[parts[parts.length - 1]]) matched.push(s.name);
+        });
+        return matched;
+      }
+      function openVoicePanel() {
+        var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        stopVoiceRec(true);
+        state.voice = { sec: state.attSection, day: state.attDate, mode: "absent", text: "", listening: false, rec: null, supported: !!SR, matched: [] };
+        paintVoicePanel();
+        var box = $("voiceBox");
+        if (box && box.scrollIntoView) box.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      function voiceMatchesHtml(v) {
+        var list = studentsOf(v.sec);
+        var matched = v.matched || [];
+        var others = list.length - matched.length;
+        var word = v.mode === "absent" ? "غايب" : "حاضر";
+        var otherWord = v.mode === "absent" ? "حاضر" : "غايب";
+        var h = '<p class="muted small" style="margin:.4rem 0">اتعرفت على <b>' + matched.length + '</b> طالب — دول هيتسجلوا <b>' + word + '</b>، والباقي <b>' + others + '</b> هيتسجلوا <b>' + otherWord + '</b>. راجع الأسماء قبل الحفظ:</p>';
+        h += '<div style="display:flex;flex-wrap:wrap;gap:.35rem">' +
+          (matched.length ? matched.map(function (n) { return '<span class="pr-chip p">' + esc(n) + "</span>"; }).join("") : '<span class="muted small">لسه مفيش أسماء متعرف عليها</span>') +
+          "</div>";
+        return h;
+      }
+      function refreshVoiceMatches() {
+        var v = state.voice;
+        if (!v) return;
+        v.matched = voiceMatchNames(v.text, studentsOf(v.sec));
+        var area = $("voiceMatches");
+        if (area) area.innerHTML = voiceMatchesHtml(v);
+        var cf = $("voiceConfirm");
+        if (cf) cf.disabled = !v.matched.length;
+      }
+      function paintVoicePanel() {
+        var box = $("voiceBox");
+        var v = state.voice;
+        if (!box || !v) return;
+        v.matched = voiceMatchNames(v.text, studentsOf(v.sec));
+        var h = '<div class="card" style="margin:0 0 .8rem;border:2px solid #7c5cd6">' +
+          '<h3 style="margin-top:0">🎤 التحضير الصوتي — ' + esc(v.sec) + "</h3>" +
+          '<div class="toolbar" style="margin-bottom:.5rem">' +
+          '<button type="button" class="btn btn-sm ' + (v.mode === "absent" ? "btn-primary" : "btn-ghost") + '" id="voiceModeAbsent">هقول أسماء الغايبين</button>' +
+          '<button type="button" class="btn btn-sm ' + (v.mode === "present" ? "btn-primary" : "btn-ghost") + '" id="voiceModePresent">هقول أسماء الحاضرين</button></div>' +
+          (v.supported
+            ? '<div class="save-bar" style="margin-bottom:.5rem"><button type="button" class="btn ' + (v.listening ? "btn-ghost" : "btn-primary") + '" id="voiceMic">' + (v.listening ? "⏹️ إيقاف الاستماع" : "🎙️ ابدأ الاستماع وقول الأسماء") + '</button>' +
+              '<span class="save-msg" id="voiceStatus">' + (v.listening ? "🎙️ بسمعك… قول الأسماء براحتك واحد ورا التاني" : "الأسهل: اختار «الغايبين» وقول أسماءهم بس — والباقي هيتسجل حاضر تلقائيًا") + "</span></div>"
+            : '<p class="muted small" style="color:var(--absent);font-weight:700">المتصفح ده لا يدعم التعرف الصوتي — جرّب متصفح كروم على الموبايل، أو اكتب الأسماء بنفسك في المربع اللي تحت والموقع هيطابقها مع الكشف.</p>') +
+          '<textarea id="voiceText" rows="3" style="width:100%;box-sizing:border-box" placeholder="الأسماء اللي هتقولها هتظهر هنا… أو اكتبها بنفسك">' + esc(v.text) + "</textarea>" +
+          '<div id="voiceMatches">' + voiceMatchesHtml(v) + "</div>" +
+          '<div class="save-bar" style="margin-top:.7rem"><button type="button" class="btn btn-primary" id="voiceConfirm"' + (v.matched.length ? "" : " disabled") + '>✓ اعتماد وحفظ</button>' +
+          '<button type="button" class="btn btn-ghost" id="voiceCancel">إلغاء</button></div></div>';
+        box.innerHTML = h;
+        var ma = $("voiceModeAbsent"), mp = $("voiceModePresent");
+        if (ma) ma.addEventListener("click", function () { v.mode = "absent"; paintVoicePanel(); });
+        if (mp) mp.addEventListener("click", function () { v.mode = "present"; paintVoicePanel(); });
+        var mic = $("voiceMic");
+        if (mic) mic.addEventListener("click", function () { if (v.listening) stopVoiceRec(); else startVoiceRec(); });
+        var ta = $("voiceText");
+        if (ta) ta.addEventListener("input", function () { v.text = ta.value; refreshVoiceMatches(); });
+        var cn = $("voiceCancel");
+        if (cn) cn.addEventListener("click", function () {
+          stopVoiceRec(true);
+          state.voice = null;
+          box.innerHTML = "";
+        });
+        var cf = $("voiceConfirm");
+        if (cf) cf.addEventListener("click", function () {
+          var vv = state.voice;
+          if (!vv || !vv.matched || !vv.matched.length) return;
+          var list2 = studentsOf(vv.sec);
+          var mset = {};
+          vv.matched.forEach(function (n) { mset[n] = true; });
+          var marks = {};
+          list2.forEach(function (s) {
+            marks[s.name] = vv.mode === "absent" ? (mset[s.name] ? "غايب" : "حاضر") : (mset[s.name] ? "حاضر" : "غايب");
+          });
+          var nMatch = vv.matched.length, mode = vv.mode, total = list2.length;
+          stopVoiceRec(true);
+          state.voice = null;
+          state.attMarks = marks;
+          list2.forEach(function (s) { state.attTouched[s.name] = true; });
+          paintAttStudents();
+          toast(mode === "absent"
+            ? "تم اعتماد التحضير الصوتي: " + nMatch + " غايب — والباقي " + (total - nMatch) + " حاضر. جارٍ الحفظ تلقائيًا…"
+            : "تم اعتماد التحضير الصوتي: " + nMatch + " حاضر — والباقي " + (total - nMatch) + " غايب. جارٍ الحفظ تلقائيًا…");
+          saveAtt();
+        });
+      }
+      function startVoiceRec() {
+        var v = state.voice;
+        if (!v || !v.supported || v.listening) return;
+        var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        var rec;
+        try { rec = new SR(); } catch (e) { toast("التعرف الصوتي غير متاح في المتصفح ده", true); return; }
+        rec.lang = "ar-SA";
+        rec.continuous = true;
+        rec.interimResults = true;
+        v.rec = rec;
+        v.listening = true;
+        rec.onresult = function (ev) {
+          var finals = "", interim = "";
+          for (var i = ev.resultIndex; i < ev.results.length; i++) {
+            var r = ev.results[i];
+            if (r.isFinal) finals += r[0].transcript + " ";
+            else interim += r[0].transcript;
+          }
+          if (finals) {
+            v.text = (v.text ? v.text + " " : "") + finals.trim();
+            var ta = $("voiceText");
+            if (ta) ta.value = v.text;
+            refreshVoiceMatches();
+          }
+          var st = $("voiceStatus");
+          if (st) st.textContent = interim ? "بسمع: " + interim : "🎙️ بسمعك… قول الأسماء براحتك واحد ورا التاني";
+        };
+        rec.onerror = function (ev) {
+          if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
+            v.listening = false;
+            v.rec = null;
+            toast("المتصفح محتاج تصريح الميكروفون — اسمح بالميكروفون وحاول تاني", true);
+            if (state.voice === v) paintVoicePanel();
+          }
+        };
+        rec.onend = function () {
+          if (v.listening && state.voice === v && v.rec === rec) {
+            try { rec.start(); } catch (e) { }
+          }
+        };
+        try { rec.start(); } catch (e) { }
+        paintVoicePanel();
+      }
+      function stopVoiceRec(silentStop) {
+        var v = state.voice;
+        if (v) {
+          v.listening = false;
+          if (v.rec) {
+            var rec = v.rec;
+            v.rec = null;
+            rec.onend = null;
+            try { rec.stop(); } catch (e) { }
+          }
+        }
+        if (!silentStop && v && state.voice === v) paintVoicePanel();
+      }
+
+      /* ================= Bulk import: many files at once, each auto-routed to its section ================= */
+      function nameSetsFromRows(rows) {
+        var fullSet = {}, keySet = {};
+        (rows || []).forEach(function (row) {
+          (row || []).forEach(function (cell) {
+            if (typeof cell !== "string") return;
+            var n = normName(cell);
+            if (!n) return;
+            fullSet[n] = true;
+            var k = firstLastKey(cell);
+            if (k) keySet[k] = true;
+          });
+        });
+        return { full: fullSet, key: keySet };
+      }
+      function countMatches(sets, list) {
+        var c = 0;
+        list.forEach(function (s) {
+          if (sets.full[normName(s.name)] || sets.key[firstLastKey(s.name)]) c++;
+        });
+        return c;
+      }
+      /* Save a full day sheet for one section (shared record + this teacher's own sheet),
+         same writes the single-section save does, without touching the open sheet's UI. */
+      function persistDaySheet(sec, marks) {
+        var day = state.attDate, me = state.user.name;
+        var arows = [], srows = [];
+        studentsOf(sec).forEach(function (s) {
+          var m = marks[s.name];
+          if (!m) return;
+          arows.push({ day: day, kind: "student", person_name: s.name, section: sec, status: m });
+          srows.push({ day: day, student_name: s.name, section: sec, teacher_name: me, status: m });
+        });
+        if (!arows.length) return Promise.resolve();
+        return api("attendance?on_conflict=day,kind,person_name,section", {
+          method: "POST", body: arows, prefer: "resolution=merge-duplicates,return=minimal"
+        }).then(function () {
+          return api("subject_marks?on_conflict=day,student_name,teacher_name", {
+            method: "POST", body: srows, prefer: "resolution=merge-duplicates,return=minimal"
+          });
+        });
+      }
+      function bulkImportFiles(fileList) {
+        var box = $("bulkResults");
+        var secs = mySections();
+        var files = Array.prototype.slice.call(fileList || []);
+        if (!files.length || !secs.length) return;
+        var lines = [], routed = {};
+        if (box) box.innerHTML = '<p class="muted small" style="margin:.6rem 0 0">جارٍ قراءة ' + files.length + ' ملف وفرزهم على فصولك…</p>';
+        var chain = Promise.resolve();
+        files.forEach(function (file) {
+          chain = chain.then(function () {
+            return readImportRows(file).then(function (rows) {
+              var sets = nameSetsFromRows(rows);
+              var scored = secs.map(function (sec) {
+                return { sec: sec, n: countMatches(sets, studentsOf(sec)) };
+              }).sort(function (a, b) { return b.n - a.n; });
+              var best = scored[0], second = scored[1];
+              if (!best || best.n < 3) {
+                lines.push({ ok: false, text: "✗ " + file.name + " — لم يتم التعرف على فصله" + (best && best.n ? " (أقرب فصل: " + best.sec + " — تطابق " + best.n + " اسم بس)" : "") + " — استورده من جوه فصله نفسه." });
+                return null;
+              }
+              if (second && second.n === best.n) {
+                lines.push({ ok: false, text: "✗ " + file.name + " — الأسماء متطابقة بين فصلين (" + best.sec + " و" + second.sec + ") — استورده من جوه الفصل نفسه عشان يتحط صح." });
+                return null;
+              }
+              var list = studentsOf(best.sec);
+              var marks = {}, present = 0;
+              list.forEach(function (s) {
+                var hit = sets.full[normName(s.name)] || sets.key[firstLastKey(s.name)];
+                marks[s.name] = hit ? "حاضر" : "غايب";
+                if (hit) present++;
+              });
+              var dup = routed[best.sec] ? " (استبدل ملف قبله لنفس الفصل)" : "";
+              routed[best.sec] = true;
+              return persistDaySheet(best.sec, marks).then(function () {
+                lines.push({ ok: true, text: "✓ " + file.name + " ← " + best.sec + ": حاضر " + present + " — غايب " + (list.length - present) + " — اتحفظ ✓" + dup });
+              }).catch(function () {
+                lines.push({ ok: false, text: "✗ " + file.name + " ← " + best.sec + ": اتعرف على الفصل بس الحفظ فشل — حاول تاني." });
+              });
+            }).catch(function () {
+              lines.push({ ok: false, text: "✗ " + file.name + " — تعذّرت قراءته (اتأكد إنه Excel أو CSV سليم)." });
+            });
+          });
+        });
+        chain.then(function () {
+          if (box) box.innerHTML = '<ul class="summary-list" style="margin-top:.6rem">' + lines.map(function (l) {
+            return '<li class="summary-row"><span class="sname"' + (l.ok ? "" : ' style="color:var(--absent)"') + ">" + esc(l.text) + "</span></li>";
+          }).join("") + "</ul>";
+          var okCount = lines.filter(function (l) { return l.ok; }).length;
+          toast(okCount ? ("تم استيراد " + okCount + " من " + lines.length + " ملف وحفظهم") : "لم يتم استيراد أي ملف — راجع النتائج تحت", !okCount);
+          if (state.attSection && routed[state.attSection] && !state.attPeriod && state.tab === "students") loadAttMarks();
+        });
+      }
+
+      /* ================= Printable colored roster -> PDF ================= */
+      function printRosterPdf() {
+        var sec = state.attSection;
+        var list = studentsOf(sec);
+        if (!list.length) return;
+        var p = 0, a = 0, n = 0;
+        var rows = list.map(function (s, i) {
+          var st = state.attMarks[s.name];
+          var badge, cls;
+          if (st === "حاضر") { badge = "حاضر"; cls = "p"; p++; }
+          else if (st === "غايب") { badge = "غايب"; cls = "a"; a++; }
+          else { badge = "لم يُعلَّم"; cls = "n"; n++; }
+          return '<tr><td>' + (i + 1) + '</td><td>' + esc(s.name) + '</td><td><span class="pr-badge ' + cls + '">' + badge + '</span></td></tr>';
+        }).join("");
+        var who = state.user ? ((state.user.role === "teacher" ? "المعلم: " : "") + state.user.name) : "";
+        $("printArea").innerHTML =
+          '<div class="pr-head"><h1>ثانوية منارات المجد الأهلية</h1><h2>كشف حضور وغياب — ' + esc(sec) + '</h2></div>' +
+          '<div class="pr-meta">' +
+          '<span class="pr-chip">📅 ' + esc(fmtDay(state.attDate)) + '</span>' +
+          '<span class="pr-chip">' + esc(who) + '</span>' +
+          '<span class="pr-chip">إجمالي الطلاب: ' + list.length + '</span>' +
+          '<span class="pr-chip p">حاضر: ' + p + '</span>' +
+          '<span class="pr-chip a">غايب: ' + a + '</span>' +
+          (n ? '<span class="pr-chip">لم يُعلَّم: ' + n + '</span>' : "") +
+          '</div>' +
+          '<table class="pr-table"><thead><tr><th style="width:44px">م</th><th>اسم الطالب</th><th style="width:110px">الحالة</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+          '<p class="pr-foot">تم إنشاء هذا الكشف من موقع حضور وغياب ثانوية منارات المجد الأهلية.</p>';
+        var oldTitle = document.title;
+        document.title = "كشف حضور وغياب - " + sec + " - " + state.attDate;
+        var restore = function () { document.title = oldTitle; window.removeEventListener("afterprint", restore); };
+        window.addEventListener("afterprint", restore);
+        window.print();
+        setTimeout(restore, 1500);
+      }
+
+      /* Save one scheduled lesson: write lesson_marks, then refresh this teacher's
+         day summary (subject_marks) and the shared day record (attendance). */
+      function saveLessonAtt(btn, msg, list) {
+        var day = state.attDate, sec = state.attSection, per = state.attPeriod, sub = state.attSubject, me = state.user.name;
+        var rows = [];
+        list.forEach(function (s) {
+          var m = state.attMarks[s.name];
+          if (m) rows.push({ day: day, student_name: s.name, section: sec, teacher_name: me, period: per, subject: sub, status: m });
+        });
+        if (!rows.length) { msg.className = "save-msg err"; msg.textContent = "لم يتم تسجيل أي طالب بعد."; return; }
+        btn.disabled = true; msg.className = "save-msg"; msg.textContent = "جارٍ الحفظ…";
+        api("lesson_marks?on_conflict=day,student_name,teacher_name,period", {
+          method: "POST", body: rows, prefer: "resolution=merge-duplicates,return=minimal"
+        }).then(function () {
+          return api("lesson_marks?select=student_name,section,status&teacher_name=eq." + encodeURIComponent(me) + "&day=eq." + day + "&limit=2000");
+        }).then(function (all) {
+          var sum = {};
+          (all || []).forEach(function (r) {
+            if (!sum[r.student_name]) sum[r.student_name] = { day: day, student_name: r.student_name, section: r.section, teacher_name: me, status: r.status };
+            else if (r.status === "غايب") sum[r.student_name].status = "غايب";
+          });
+          var srows = Object.keys(sum).map(function (k) { return sum[k]; });
+          if (!srows.length) return null;
+          return api("subject_marks?on_conflict=day,student_name,teacher_name", {
+            method: "POST", body: srows, prefer: "resolution=merge-duplicates,return=minimal"
+          });
+        }).then(function () {
+          return api("subject_marks?select=student_name,status&day=eq." + day + "&section=eq." + encodeURIComponent(sec) + "&limit=2000");
+        }).then(function (all) {
+          var agg = {};
+          (all || []).forEach(function (r) {
+            if (!agg[r.student_name]) agg[r.student_name] = r.status;
+            else if (r.status === "غايب") agg[r.student_name] = "غايب";
+          });
+          var arows = Object.keys(agg).map(function (n) {
+            return { day: day, kind: "student", person_name: n, section: sec, status: agg[n] };
+          });
+          if (!arows.length) return null;
+          return api("attendance?on_conflict=day,kind,person_name,section", {
+            method: "POST", body: arows, prefer: "resolution=merge-duplicates,return=minimal"
+          });
+        }).then(function () {
+          state.attTouched = {};
+          msg.className = "save-msg ok"; msg.textContent = "تم حفظ تحضير الحصة " + per + " (" + rows.length + " طالبًا) ✓";
+          toast("تم حفظ تحضير الحصة في قاعدة البيانات المركزية");
+          paintLessonsPanel();
+        }).catch(function () {
+          msg.className = "save-msg err"; msg.textContent = "فشل الحفظ — تحقق من الاتصال وحاول مجددًا.";
+          toast("فشل الحفظ", true);
+        }).then(function () { btn.disabled = false; });
+      }
+
+      function saveAtt() {
+        var btn = $("saveAtt"), msg = $("attMsg");
+        // Admin accounts are management-only: they never mark students themselves.
+        if (state.user && state.user.role === "admin") {
+          if (msg) { msg.className = "save-msg err"; msg.textContent = "حساب الإدارة للمشاهدة والإشراف فقط — التحضير يتم من حسابات المعلمين."; }
+          return;
+        }
+        var list = studentsOf(state.attSection);
+        if (state.user && state.user.role === "teacher" && state.attPeriod) { saveLessonAtt(btn, msg, list); return; }
+        var rows = [];
+        list.forEach(function (s) {
+          var m = state.attMarks[s.name];
+          if (m) rows.push({ day: state.attDate, kind: "student", person_name: s.name, section: state.attSection, status: m });
+        });
+        if (!rows.length) { msg.className = "save-msg err"; msg.textContent = "لم يتم تسجيل أي طالب بعد."; return; }
+        btn.disabled = true; msg.className = "save-msg"; msg.textContent = "جارٍ الحفظ…";
+        api("attendance?on_conflict=day,kind,person_name,section", {
+          method: "POST", body: rows, prefer: "resolution=merge-duplicates,return=minimal"
+        }).then(function () {
+          // Record this teacher's own sheet per student (his subject) so the principal
+          // can open the teacher and see exactly who he marked present/absent.
+          if (!state.user || state.user.role !== "teacher") return null;
+          var srows = [];
+          list.forEach(function (s) {
+            if (state.attMarks[s.name]) {
+              srows.push({ day: state.attDate, student_name: s.name, section: state.attSection, teacher_name: state.user.name, status: state.attMarks[s.name] });
+            }
+          });
+          if (!srows.length) return null;
+          return api("subject_marks?on_conflict=day,student_name,teacher_name", {
+            method: "POST", body: srows, prefer: "resolution=merge-duplicates,return=minimal"
+          }).catch(function () { return null; });
+        }).then(function () {
+          state.attTouched = {};
+          msg.className = "save-msg ok"; msg.textContent = "تم حفظ حضور " + rows.length + " طالبًا بنجاح ✓";
+          toast("تم حفظ الحضور في قاعدة البيانات المركزية");
+        }).catch(function () {
+          msg.className = "save-msg err"; msg.textContent = "فشل الحفظ — تحقق من الاتصال وحاول مجددًا.";
+          toast("فشل الحفظ", true);
+        }).then(function () { btn.disabled = false; });
+      }
+
+      /* ================= My attendance (teacher sees ONLY his own record) ================= */
+      function renderMyAtt() {
+        var html = '<div class="card"><h2>حضوري وغيابي — ' + esc(state.user.name) + '</h2>' +
+          '<p class="muted small" style="margin-top:-.4rem">هذا سجلك الشخصي فقط كما سجّلته الإدارة — لا يظهر هنا حضور أو غياب أي معلم آخر.</p>' +
+          '<div id="myAttBody"><p class="muted">جارٍ تحميل سجلك…</p></div></div>';
+        $("tabContent").innerHTML = html;
+        api("attendance?select=day,status&kind=eq.teacher&person_name=eq." + encodeURIComponent(state.user.name) + "&order=day.desc&limit=500")
+          .then(function (rows) {
+            if (state.tab !== "myatt") return;
+            var b = $("myAttBody");
+            if (!b) return;
+            rows = rows || [];
+            var todayRow = null;
+            rows.forEach(function (r) { if (r.day === todayStr()) todayRow = r; });
+            var h = '<div class="stat-row">' +
+              '<div class="stat"><div class="big" style="color:' + (todayRow ? (todayRow.status === "حاضر" ? "var(--present)" : "var(--absent)") : "var(--dim)") + '">' + (todayRow ? esc(todayRow.status) : "غير مسجل") + '</div><div class="lbl">حالتك اليوم</div></div>' +
+              '<div class="stat"><div class="big" style="color:var(--present)">' + rows.filter(function (r) { return r.status === "حاضر"; }).length + '</div><div class="lbl">أيام حضور مسجلة</div></div>' +
+              '<div class="stat"><div class="big" style="color:var(--absent)">' + rows.filter(function (r) { return r.status === "غايب"; }).length + '</div><div class="lbl">أيام غياب مسجلة</div></div></div>';
+            if (rows.length) {
+              h += '<ul class="summary-list">' + rows.map(function (r) {
+                return '<li class="summary-row"><span class="sname">' + esc(fmtDay(r.day)) + ' <span class="muted small">(' + esc(r.day) + ')</span></span>' +
+                  '<span class="figures"><span class="' + (r.status === "حاضر" ? "p" : "a") + '">' + esc(r.status) + "</span></span></li>";
+              }).join("") + "</ul>";
+            } else h += '<p class="empty-note" style="margin:0">لا يوجد سجل حضور مسجل لك بعد.</p>';
+            b.innerHTML = h;
+          })
+          .catch(function () {
+            var b = $("myAttBody");
+            if (b) b.innerHTML = '<p style="color:var(--absent);font-weight:700">تعذّر تحميل سجلك — تحقق من الاتصال وحاول مجددًا.</p>';
+          });
+      }
+
+      /* ================= Teacher: all my absences for a day, one file (Excel or PDF) ================= */
+      function renderDayAbs() {
+        if (!state.dayAbsDate) state.dayAbsDate = todayStr();
+        $("tabContent").innerHTML = '<div class="card"><h2>غياب اليوم — كل فصولي في ملف واحد</h2>' +
+          '<p class="muted small" style="margin-top:0">هنا بيظهر كل الطلاب اللي غيّبتهم في أي فصل في اليوم المختار — وفي نهاية اليوم صدّرهم كلهم في ملف واحد، Excel أو PDF، على اختيارك.</p>' +
+          '<div class="toolbar"><label class="small muted" for="dayAbsDate">اليوم</label>' +
+          '<input type="date" id="dayAbsDate" value="' + state.dayAbsDate + '">' +
+          '<span class="muted small">' + esc(fmtDay(state.dayAbsDate)) + '</span></div>' +
+          '<div id="dayAbsBody"><p class="muted">جارٍ التحميل…</p></div></div>';
+        $("dayAbsDate").addEventListener("change", function () { state.dayAbsDate = this.value; renderDayAbs(); });
+        api("subject_marks?select=student_name,section,status&teacher_name=eq." + encodeURIComponent(state.user.name) + "&day=eq." + state.dayAbsDate + "&limit=2000")
+          .then(function (rows) {
+            state.dayAbsRows = rows || [];
+            return api("lesson_marks?select=student_name,section,period,subject,status&teacher_name=eq." + encodeURIComponent(state.user.name) + "&day=eq." + state.dayAbsDate + "&limit=2000")
+              .then(function (lr) { state.dayAbsLessons = lr || []; })
+              .catch(function () { state.dayAbsLessons = []; });
+          })
+          .then(function () { paintDayAbs(); })
+          .catch(function () { var b = $("dayAbsBody"); if (b) b.innerHTML = '<p class="msg err">تعذّر تحميل البيانات — حاول مجددًا</p>'; });
+      }
+      function dayAbsGroups() {
+        var bySec = {};
+        (state.dayAbsRows || []).forEach(function (r) {
+          if (!bySec[r.section]) bySec[r.section] = { section: r.section, marked: 0, present: 0, absent: [] };
+          bySec[r.section].marked++;
+          if (r.status === "حاضر") bySec[r.section].present++;
+          else if (r.status === "غايب") bySec[r.section].absent.push(r.student_name);
+        });
+        return SECTIONS.filter(function (s) { return bySec[s]; }).map(function (s) {
+          var g = bySec[s];
+          g.absent.sort(function (x, y) { return x.localeCompare(y, "ar"); });
+          return g;
+        });
+      }
+      function paintDayAbs() {
+        var body = $("dayAbsBody");
+        if (!body) return;
+        var groups = dayAbsGroups();
+        state.dayAbsGroupsCache = groups;
+        if (!groups.length) {
+          body.innerHTML = '<p class="muted">لسه ما سجّلتش تحضير لأي فصل في اليوم ده — الغياب بيظهر هنا أول ما تحفظ حضور فصولك.</p>';
+          return;
+        }
+        var totalAbsent = groups.reduce(function (n, g) { return n + g.absent.length; }, 0);
+        var html = '<div class="toolbar" style="margin:.4rem 0 .8rem">' +
+          '<span class="pr-chip a" style="font-size:.95rem">إجمالي الغائبون عندك: ' + totalAbsent + '</span>' +
+          '<span class="pr-chip">فصول سجّلتها: ' + groups.length + '</span>';
+        if (totalAbsent) {
+          html += '<button type="button" class="btn btn-green btn-sm" id="dayAbsExcel">⬇ تصدير Excel</button>' +
+            '<button type="button" class="btn btn-ghost btn-sm" id="dayAbsPdf">📄 تصدير PDF</button>';
+        }
+        html += '</div>';
+        if (!totalAbsent) html += '<p class="muted">مفيش غياب عندك في اليوم ده 🎉</p>';
+        var allLessonGroups = [];
+        groups.forEach(function (g) {
+          html += '<div style="border:1px solid var(--border,#e5e7eb);border-radius:10px;padding:.7rem .9rem;margin-bottom:.6rem">' +
+            '<div style="font-weight:800;margin-bottom:.35rem">' + esc(g.section) +
+            ' <span class="muted small">— علّمت ' + g.marked + ' طالب · حاضر ' + g.present + ' · غايب ' + g.absent.length + '</span></div>';
+          var secLessons = {};
+          (state.dayAbsLessons || []).forEach(function (r) {
+            if (r.section !== g.section || r.status !== "غايب") return;
+            var k = r.period + "|" + (r.subject || "");
+            if (!secLessons[k]) secLessons[k] = { section: g.section, period: r.period, subject: r.subject || "", names: [] };
+            secLessons[k].names.push(r.student_name);
+          });
+          var lkeys = Object.keys(secLessons).sort(function (a, b) { return Number(a.split("|")[0]) - Number(b.split("|")[0]); });
+          lkeys.forEach(function (k) {
+            var lg = secLessons[k];
+            lg.names.sort(function (x, y) { return x.localeCompare(y, "ar"); });
+            var gi = allLessonGroups.length;
+            allLessonGroups.push(lg);
+            html += '<div style="border:1px dashed var(--border,#e5e7eb);border-radius:8px;padding:.5rem .7rem;margin-bottom:.45rem">' +
+              '<div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin-bottom:.3rem"><b>📚 الحصة ' + lg.period + (lg.subject ? " — " + esc(lg.subject) : "") + '</b>' +
+              '<span class="pr-badge a">غايب ' + lg.names.length + '</span>' +
+              '<button type="button" class="btn btn-ghost btn-sm" data-lesson-pdf="' + gi + '" style="margin-inline-start:auto">📄 تصدير غياب الحصة PDF</button></div>' +
+              '<div>' + lg.names.map(function (nm) { return '<span class="pr-badge a" style="margin:0 0 .3rem .3rem">' + esc(nm) + '</span>'; }).join("") + '</div></div>';
+          });
+          if (g.absent.length) {
+            html += '<div>' + g.absent.map(function (nm) {
+              return '<span class="pr-badge a" style="margin:0 0 .3rem .3rem">' + esc(nm) + '</span>';
+            }).join("") + '</div>';
+          } else {
+            html += '<p class="muted small" style="margin:0">لا يوجد غائبون في هذا الفصل</p>';
+          }
+          html += '</div>';
+        });
+        state.dayAbsLessonGroups = allLessonGroups;
+        body.innerHTML = html;
+        var ex = $("dayAbsExcel"); if (ex) ex.addEventListener("click", exportDayAbsExcel);
+        var pf = $("dayAbsPdf"); if (pf) pf.addEventListener("click", exportDayAbsPdf);
+        Array.prototype.forEach.call(body.querySelectorAll("[data-lesson-pdf]"), function (b) {
+          b.addEventListener("click", function () { exportLessonAbsPdfFromDayAbs(Number(b.getAttribute("data-lesson-pdf"))); });
+        });
+      }
+      function exportDayAbsExcel() {
+        var groups = state.dayAbsGroupsCache || [];
+        var day = state.dayAbsDate;
+        var totalAbsent = groups.reduce(function (n, g) { return n + g.absent.length; }, 0);
+        var summary = [
+          ["ثانوية منارات المجد الأهلية — غياب اليوم"],
+          ["المعلم", state.user.name],
+          ["التاريخ", day],
+          ["إجمالي الغائبون", String(totalAbsent)],
+          [],
+          ["الشعبة", "طلاب علّمهم", "حاضر", "غايب"]
+        ];
+        groups.forEach(function (g) { summary.push([g.section, String(g.marked), String(g.present), String(g.absent.length)]); });
+        var absentRows = [["اسم الطالب", "الشعبة"]];
+        groups.forEach(function (g) { g.absent.forEach(function (nm) { absentRows.push([nm, g.section]); }); });
+        var blob = buildXlsxBlob([
+          { name: "ملخص الغياب", rows: summary, colWidths: [34, 16, 12, 12] },
+          { name: "الغائبون", rows: absentRows, colWidths: [38, 30] }
+        ]);
+        downloadBlob(blob, "غياب-اليوم-" + day + ".xlsx");
+        toast("تم تنزيل ملف غياب اليوم (Excel)");
+      }
+      function exportDayAbsPdf() {
+        var groups = state.dayAbsGroupsCache || [];
+        var day = state.dayAbsDate;
+        var totalAbsent = groups.reduce(function (n, g) { return n + g.absent.length; }, 0);
+        var rows = "", idx = 0;
+        groups.forEach(function (g) {
+          g.absent.forEach(function (nm) {
+            idx++;
+            rows += '<tr><td>' + idx + '</td><td>' + esc(nm) + '</td><td>' + esc(g.section) + '</td><td><span class="pr-badge a">غايب</span></td></tr>';
+          });
+        });
+        $("printArea").innerHTML =
+          '<div class="pr-head"><h1>ثانوية منارات المجد الأهلية</h1><h2>كشف غياب اليوم — المعلم: ' + esc(state.user.name) + '</h2></div>' +
+          '<div class="pr-meta">' +
+          '<span class="pr-chip">📅 ' + esc(fmtDay(day)) + '</span>' +
+          '<span class="pr-chip a">إجمالي الغائبون: ' + totalAbsent + '</span>' +
+          '<span class="pr-chip">فصول سجّلها: ' + groups.length + '</span>' +
+          '</div>' +
+          '<table class="pr-table"><thead><tr><th style="width:44px">م</th><th>اسم الطالب</th><th>الشعبة</th><th style="width:100px">الحالة</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+          '<p class="pr-foot">تم إنشاء هذا الكشف من موقع حضور وغياب ثانوية منارات المجد الأهلية.</p>';
+        var oldTitle = document.title;
+        document.title = "غياب اليوم - " + day;
+        var restore = function () { document.title = oldTitle; window.removeEventListener("afterprint", restore); };
+        window.addEventListener("afterprint", restore);
+        window.print();
+        setTimeout(restore, 1500);
+      }
+
+      /* ================= Colored per-lesson absence PDF (print view) ================= */
+      function printLessonAbsence(o) {
+        var names = (o.names || []).slice().sort(function (x, y) { return x.localeCompare(y, "ar"); });
+        var rows = names.map(function (nm, i) {
+          return '<tr><td>' + (i + 1) + '</td><td>' + esc(nm) + '</td><td><span class="pr-badge a">غايب</span></td></tr>';
+        }).join("");
+        var bodyHtml = names.length
+          ? '<table class="pr-table lesson"><thead><tr><th style="width:44px">م</th><th>اسم الطالب</th><th style="width:100px">الحالة</th></tr></thead><tbody>' + rows + '</tbody></table>'
+          : '<p class="pr-none">لا يوجد غياب في هذه الحصة 🎉</p>';
+        $("printArea").innerHTML =
+          '<div class="pr-head lesson"><h1>ثانوية منارات المجد الأهلية</h1><h2>غياب حصة — ' + esc(o.section || "") + '</h2></div>' +
+          '<div class="pr-meta">' +
+          '<span class="pr-chip">📅 ' + esc(fmtDay(o.day)) + '</span>' +
+          '<span class="pr-chip">الحصة: ' + esc(String(o.period)) + '</span>' +
+          (o.subject ? '<span class="pr-chip">المادة: ' + esc(o.subject) + '</span>' : "") +
+          (o.teacher ? '<span class="pr-chip">المعلم: ' + esc(o.teacher) + '</span>' : "") +
+          '<span class="pr-chip">الشعبة: ' + esc(o.section || "") + '</span>' +
+          '<span class="pr-chip a">إجمالي الغائبون: ' + names.length + '</span>' +
+          '</div>' + bodyHtml +
+          '<p class="pr-foot">تم إنشاء هذا الكشف من موقع حضور وغياب ثانوية منارات المجد الأهلية.</p>';
+        var oldTitle = document.title;
+        document.title = "غياب حصة " + o.period + " - " + (o.section || "") + " - " + o.day;
+        var restore = function () { document.title = oldTitle; window.removeEventListener("afterprint", restore); };
+        window.addEventListener("afterprint", restore);
+        window.print();
+        setTimeout(restore, 1500);
+      }
+      /* From the per-lesson marking sheet: export this lesson's currently-marked absentees. */
+      function exportCurrentLessonPdf() {
+        if (!state.attPeriod) return;
+        var names = studentsOf(state.attSection)
+          .filter(function (s) { return state.attMarks[s.name] === "غايب"; })
+          .map(function (s) { return s.name; });
+        printLessonAbsence({ day: state.attDate, period: state.attPeriod, subject: state.attSubject, teacher: state.user ? state.user.name : "", section: state.attSection, names: names });
+      }
+      /* From the «غياب اليوم» tab: export one per-lesson absence block. */
+      function exportLessonAbsPdfFromDayAbs(idx) {
+        var g = (state.dayAbsLessonGroups || [])[idx];
+        if (!g) return;
+        printLessonAbsence({ day: state.dayAbsDate, period: g.period, subject: g.subject, teacher: state.user ? state.user.name : "", section: g.section, names: g.names });
+      }
+
+      /* ================= Teacher attendance (admin) ================= */
+      function teachers() { return state.people.filter(function (p) { return p.role === "teacher"; }); }
+      function renderTeacherAtt() {
+        if (state.tchStudents) { renderTeacherStudents(); return; }
+        if (state.tchFocus) { renderTeacherRecord(); return; }
+        var html = '<div class="toolbar"><div class="field"><label for="tchDate">اليوم</label>' +
+          '<input type="date" id="tchDate" value="' + state.tchDate + '"></div>' +
+          '<div class="muted small" style="padding-bottom:.4rem">' + esc(fmtDay(state.tchDate)) + '</div></div>';
+        html += '<div id="tchBody"><p class="muted">جارٍ تحميل حضور المعلمين…</p></div>';
+        $("tabContent").innerHTML = html;
+        $("tchDate").addEventListener("change", function () { state.tchDate = this.value; renderTeacherAtt(); });
+        loadTchMarks();
+      }
+      function loadTchMarks() {
+        var day = state.tchDate;
+        api("attendance?select=person_name,status&kind=eq.teacher&day=eq." + day + "&limit=500")
+          .then(function (rows) {
+            if (state.tchDate !== day || state.tab !== "teachers") return;
+            state.tchMarks = {};
+            (rows || []).forEach(function (r) { state.tchMarks[r.person_name] = r.status; });
+            state.tchLoadedDay = day;
+            paintTeachers();
+          })
+          .catch(function () {
+            var b = $("tchBody");
+            if (b) b.innerHTML = '<p style="color:var(--absent);font-weight:700">تعذّر تحميل بيانات اليوم — تحقق من الاتصال وحاول مجددًا.</p>';
+          });
+      }
+      function paintTeachers() {
+        var body = $("tchBody");
+        if (!body) return;
+        var list = teachers();
+        var html = '<div class="teacher-grid">';
+        list.forEach(function (t) {
+          var m = state.tchMarks[t.name];
+          var secs = (t.sections || []).length
+            ? (t.sections || []).map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("")
+            : '<li class="muted">لا فصول مسندة</li>';
+          html += '<div class="teacher-card">' +
+            '<div class="t-sections"><h4>فصوله</h4><ul>' + secs + "</ul></div>" +
+            '<div class="t-main"><span class="t-name">' + esc(t.name) + '</span><span class="mark-btns">' +
+            '<button type="button" class="mark-btn' + (m === "حاضر" ? " on-present" : "") + '" data-tname="' + esc(t.name) + '" data-mark="حاضر">حاضر</button>' +
+            '<button type="button" class="mark-btn' + (m === "غايب" ? " on-absent" : "") + '" data-tname="' + esc(t.name) + '" data-mark="غايب">غايب</button>' +
+            "</span>" +
+            '<button type="button" class="btn btn-ghost btn-sm" data-trec="' + esc(t.name) + '">📋 سجل حضوره وغيابه</button>' +
+            '<button type="button" class="btn btn-ghost btn-sm" data-tstu="' + esc(t.name) + '">👨‍🎓 تحضيره لطلابه</button>' +
+            "</div></div>";
+        });
+        html += "</div>";
+        html += '<div class="save-bar"><button type="button" class="btn btn-primary" id="saveTch" style="min-height:3rem;padding-inline:1.6rem">حفظ حضور المعلمين</button><span class="save-msg" id="tchMsg"></span></div>';
+        body.innerHTML = html;
+        Array.prototype.forEach.call(body.querySelectorAll("[data-tname]"), function (b) {
+          b.addEventListener("click", function () {
+            state.tchMarks[b.getAttribute("data-tname")] = b.getAttribute("data-mark");
+            paintTeachers();
+          });
+        });
+        Array.prototype.forEach.call(body.querySelectorAll("[data-trec]"), function (b) {
+          b.addEventListener("click", function () {
+            state.tchFocus = b.getAttribute("data-trec");
+            renderTeacherAtt();
+          });
+        });
+        Array.prototype.forEach.call(body.querySelectorAll("[data-tstu]"), function (b) {
+          b.addEventListener("click", function () {
+            state.tchStudents = b.getAttribute("data-tstu");
+            state.tchStuDate = state.tchDate;
+            renderTeacherAtt();
+          });
+        });
+        $("saveTch").addEventListener("click", saveTch);
+      }
+      function saveTch() {
+        var btn = $("saveTch"), msg = $("tchMsg");
+        var rows = [];
+        teachers().forEach(function (t) {
+          var m = state.tchMarks[t.name];
+          if (m) rows.push({ day: state.tchDate, kind: "teacher", person_name: t.name, section: null, status: m });
+        });
+        if (!rows.length) { msg.className = "save-msg err"; msg.textContent = "لم يتم تسجيل أي معلم بعد."; return; }
+        btn.disabled = true; msg.className = "save-msg"; msg.textContent = "جارٍ الحفظ…";
+        // section is NULL for teachers, so replace the day's teacher rows atomically instead of upserting on the unique key.
+        api("attendance?kind=eq.teacher&day=eq." + state.tchDate, { method: "DELETE", prefer: "return=minimal" })
+          .then(function () {
+            return api("attendance", { method: "POST", body: rows, prefer: "return=minimal" });
+          })
+          .then(function () {
+            msg.className = "save-msg ok"; msg.textContent = "تم حفظ حضور " + rows.length + " معلمًا بنجاح ✓";
+            toast("تم حفظ حضور المعلمين");
+          })
+          .catch(function () {
+            msg.className = "save-msg err"; msg.textContent = "فشل الحفظ — تحقق من الاتصال وحاول مجددًا.";
+            toast("فشل الحفظ", true);
+          })
+          .then(function () { btn.disabled = false; });
+      }
+
+      /* ================= One teacher's student marking (who he marked present/absent) ================= */
+      function renderTeacherStudents() {
+        var name = state.tchStudents;
+        var html = '<div class="toolbar"><button type="button" class="btn btn-ghost" id="tstuBack">→ رجوع لحضور المعلمين</button>' +
+          '<div class="field"><label for="tstuDate">اليوم</label><input type="date" id="tstuDate" value="' + state.tchStuDate + '"></div>' +
+          '<div class="muted small" style="padding-bottom:.4rem">' + esc(fmtDay(state.tchStuDate)) + "</div></div>";
+        html += '<div class="card" style="margin-bottom:1rem"><h2 style="margin:.2rem 0 .4rem">تحضير ' + esc(name) + ' لطلابه</h2>' +
+          '<p class="muted small" style="margin:0">ده التحضير اللي سجّله المعلم بنفسه لما حفظ حضور فصوله — كل فصل تحته مين علّمه حاضر ومين غايب في اليوم المختار.</p></div>';
+        html += '<div id="tstuBody"><p class="muted">جارٍ تحميل تحضيره…</p></div>';
+        $("tabContent").innerHTML = html;
+        $("tstuBack").addEventListener("click", function () { state.tchStudents = null; renderTeacherAtt(); });
+        $("tstuDate").addEventListener("change", function () { state.tchStuDate = this.value; renderTeacherStudents(); });
+        var day = state.tchStuDate;
+        api("subject_marks?select=student_name,section,status&teacher_name=eq." + encodeURIComponent(name) + "&day=eq." + day + "&limit=5000")
+          .then(function (rows) {
+            if (state.tab !== "teachers" || state.tchStudents !== name || state.tchStuDate !== day) return;
+            var b = $("tstuBody");
+            if (!b) return;
+            rows = rows || [];
+            if (!rows.length) {
+              b.innerHTML = '<div class="card"><p class="empty-note" style="margin:0">المعلم ده ما سجّلش تحضير لطلابه في اليوم ده — التحضير بيظهر هنا أول ما المعلم يعلّم طلابه ويحفظ من فصله.</p></div>';
+              return;
+            }
+            var bySec = {};
+            rows.forEach(function (r) { (bySec[r.section] = bySec[r.section] || []).push(r); });
+            var present = rows.filter(function (r) { return r.status === "حاضر"; }).length;
+            var absent = rows.filter(function (r) { return r.status === "غايب"; }).length;
+            var h = '<div class="stat-row">' +
+              '<div class="stat"><div class="big">' + Object.keys(bySec).length + '</div><div class="lbl">فصول سجّلها</div></div>' +
+              '<div class="stat"><div class="big">' + rows.length + '</div><div class="lbl">طلاب علّمهم</div></div>' +
+              '<div class="stat"><div class="big" style="color:var(--present)">' + present + '</div><div class="lbl">حاضر</div></div>' +
+              '<div class="stat"><div class="big" style="color:var(--absent)">' + absent + '</div><div class="lbl">غايب</div></div></div>';
+            SECTIONS.forEach(function (sec) {
+              var list = bySec[sec];
+              if (!list || !list.length) return;
+              var ab = list.filter(function (r) { return r.status === "غايب"; });
+              var pr = list.filter(function (r) { return r.status === "حاضر"; });
+              h += '<div class="card" style="margin-bottom:1rem"><h2>' + esc(sec) + '</h2>';
+              h += '<div class="absent-group"><h3>الغائبون — ' + ab.length + '</h3>' +
+                (ab.length ? '<ul class="name-chips">' + ab.map(function (r) { return "<li>" + esc(r.student_name) + "</li>"; }).join("") + "</ul>" : '<p class="empty-note" style="margin:0">لا يوجد غائبون في هذا الفصل ✓</p>') + "</div>";
+              h += '<div class="absent-group"><h3>الحاضرون — ' + pr.length + '</h3>' +
+                (pr.length ? '<ul class="name-chips">' + pr.map(function (r) { return "<li>" + esc(r.student_name) + "</li>"; }).join("") + "</ul>" : '<p class="empty-note" style="margin:0">لا يوجد حاضرون مسجلون</p>') + "</div>";
+              h += "</div>";
+            });
+            b.innerHTML = h;
+          })
+          .catch(function () {
+            var b = $("tstuBody");
+            if (b) b.innerHTML = '<p style="color:var(--absent);font-weight:700">تعذّر تحميل التحضير — تحقق من الاتصال وحاول مجددًا.</p>';
+          });
+      }
+
+      /* ================= One teacher's full record (principal opens a teacher) ================= */
+      function renderTeacherRecord() {
+        var name = state.tchFocus;
+        var person = null;
+        state.people.forEach(function (p) { if (p.name === name) person = p; });
+        var secs = person && (person.sections || []).length
+          ? (person.sections || []).map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("")
+          : '<li class="muted">لا فصول مسندة</li>';
+        var html = '<div class="toolbar"><button type="button" class="btn btn-ghost" id="trecBack">→ رجوع لحضور المعلمين</button></div>' +
+          '<div class="teacher-card" style="margin-bottom:1rem"><div class="t-sections"><h4>فصوله</h4><ul>' + secs + '</ul></div>' +
+          '<div><h2 style="margin:.2rem 0 .4rem">' + esc(name) + '</h2>' +
+          '<p class="muted small" style="margin:0">سجل الحضور والغياب الخاص بهذا المعلم — كل الأيام المسجلة، يوم بيوم.</p></div></div>' +
+          '<div id="trecBody"><p class="muted">جارٍ تحميل سجله…</p></div>';
+        $("tabContent").innerHTML = html;
+        $("trecBack").addEventListener("click", function () { state.tchFocus = null; renderTeacherAtt(); });
+        api("attendance?select=day,status&kind=eq.teacher&person_name=eq." + encodeURIComponent(name) + "&order=day.desc&limit=1000")
+          .then(function (rows) {
+            if (state.tab !== "teachers" || state.tchFocus !== name) return;
+            var b = $("trecBody");
+            if (!b) return;
+            rows = rows || [];
+            var p = rows.filter(function (r) { return r.status === "حاضر"; }).length;
+            var a = rows.filter(function (r) { return r.status === "غايب"; }).length;
+            var pct = rows.length ? Math.round((p / rows.length) * 100) : null;
+            var h = '<div class="stat-row">' +
+              '<div class="stat"><div class="big">' + rows.length + '</div><div class="lbl">أيام مسجلة</div></div>' +
+              '<div class="stat"><div class="big" style="color:var(--present)">' + p + '</div><div class="lbl">حاضر</div></div>' +
+              '<div class="stat"><div class="big" style="color:var(--absent)">' + a + '</div><div class="lbl">غايب</div></div>' +
+              '<div class="stat"><div class="big">' + (pct === null ? "—" : pct + "%") + '</div><div class="lbl">نسبة الحضور</div></div></div>';
+            if (rows.length) {
+              h += '<div class="card"><ul class="summary-list" style="margin:0">' + rows.map(function (r) {
+                return '<li class="summary-row"><span class="sname">' + esc(fmtDay(r.day)) + ' <span class="muted small">(' + esc(r.day) + ')</span></span>' +
+                  '<span class="figures"><span class="' + (r.status === "حاضر" ? "p" : "a") + '">' + esc(r.status) + "</span></span></li>";
+              }).join("") + "</ul></div>";
+            } else h += '<div class="card"><p class="empty-note" style="margin:0">لا يوجد سجل حضور مسجل لهذا المعلم بعد — سجّل حضور المعلمين من صفحة «حضور المعلمين» وسيظهر هنا يوم بيوم.</p></div>';
+            b.innerHTML = h;
+          })
+          .catch(function () {
+            var b = $("trecBody");
+            if (b) b.innerHTML = '<p style="color:var(--absent);font-weight:700">تعذّر تحميل سجل المعلم — تحقق من الاتصال وحاول مجددًا.</p>';
+          });
+      }
+
+      /* ================= Principal report ================= */
+      function renderReport() {
+        var html = '<div class="toolbar"><div class="field"><label for="repDate">يوم التقرير</label>' +
+          '<input type="date" id="repDate" value="' + state.repDate + '"></div>' +
+          '<div class="muted small" style="padding-bottom:.4rem">' + esc(fmtDay(state.repDate)) + "</div>" +
+          '<button type="button" class="btn btn-green" id="exportBtn" style="margin-inline-start:auto">' +
+          '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>' +
+          "تصدير الغياب اليومي (Excel)</button></div>";
+        html += '<div id="repBody"><p class="muted">جارٍ تحميل التقرير…</p></div>';
+        $("tabContent").innerHTML = html;
+        $("repDate").addEventListener("change", function () { state.repDate = this.value; renderReport(); });
+        $("exportBtn").addEventListener("click", exportExcel);
+        loadReport();
+      }
+      function loadReport() {
+        var day = state.repDate;
+        api("attendance?select=kind,person_name,section,status&day=eq." + day + "&limit=5000")
+          .then(function (rows) {
+            if (state.repDate !== day || state.tab !== "report") return;
+            state.repRows = rows || [];
+            state.repLoadedDay = day;
+            return api("subject_marks?select=student_name,section,teacher_name,status&day=eq." + day + "&status=eq." + encodeURIComponent("غايب") + "&limit=5000")
+              .then(function (srows) { state.repSubject = srows || []; })
+              .catch(function () { state.repSubject = []; })
+              .then(function () {
+                return api("lesson_marks?select=teacher_name,period&day=eq." + day + "&limit=5000")
+                  .then(function (lr) { state.repLessons = lr || []; })
+                  .catch(function () { state.repLessons = []; });
+              });
+          })
+          .then(function () {
+            if (state.repDate !== day || state.tab !== "report") return;
+            paintReport();
+          })
+          .catch(function () {
+            var b = $("repBody");
+            if (b) b.innerHTML = '<p style="color:var(--absent);font-weight:700">تعذّر تحميل التقرير — تحقق من الاتصال وحاول مجددًا.</p>';
+          });
+      }
+      function reportData() {
+        var rows = state.repRows || [];
+        var absentStudents = rows.filter(function (r) { return r.kind === "student" && r.status === "غايب"; });
+        var absentTeachers = rows.filter(function (r) { return r.kind === "teacher" && r.status === "غايب"; });
+        var presentCount = rows.filter(function (r) { return r.status === "حاضر"; }).length;
+        var bySection = {};
+        absentStudents.forEach(function (r) { (bySection[r.section] = bySection[r.section] || []).push(r.person_name); });
+        var tStatus = {};
+        rows.forEach(function (r) { if (r.kind === "teacher") tStatus[r.person_name] = r.status; });
+        var teacherStatus = teachers().map(function (t) { return { name: t.name, status: tStatus[t.name] || null }; });
+        var byStudent = {};
+        (state.repSubject || []).forEach(function (r) {
+          var k = r.student_name + "|" + (r.section || "");
+          if (!byStudent[k]) byStudent[k] = { name: r.student_name, section: r.section || "", teachers: [] };
+          if (byStudent[k].teachers.indexOf(r.teacher_name) < 0) byStudent[k].teachers.push(r.teacher_name);
+        });
+        var multiAbsent = Object.keys(byStudent).map(function (k) { return byStudent[k]; })
+          .filter(function (s) { return s.teachers.length >= 3; })
+          .sort(function (a, b) { return b.teachers.length - a.teachers.length || a.name.localeCompare(b.name, "ar"); });
+        return { rows: rows, absentStudents: absentStudents, absentTeachers: absentTeachers, presentCount: presentCount, bySection: bySection, teacherStatus: teacherStatus, multiAbsent: multiAbsent };
+      }
+      function lessonCoverageHtml() {
+        var w = weekdayIdx(state.repDate);
+        if (w < 0) return "";
+        var doneSet = {};
+        (state.repLessons || []).forEach(function (r) { doneSet[r.teacher_name + "|" + r.period] = true; });
+        var items = [];
+        teachers().forEach(function (t) {
+          var ls = lessonsFor(t.name, state.repDate);
+          if (!ls.length) return;
+          var done = ls.filter(function (L) { return doneSet[t.name + "|" + L[1]]; }).length;
+          items.push({ name: t.name, done: done, total: ls.length });
+        });
+        if (!items.length) return "";
+        var h = '<div class="card" style="margin-bottom:1rem"><h2>📚 تحضير الحصص حسب الجدول — يوم ' + DAY_NAMES[w] + '</h2>' +
+          '<p class="muted small" style="margin-top:-.4rem">كل معلم وحصصه المجدولة في هذا اليوم، وكم حصة منها اتحضّرت بنظام التحضير لكل حصة.</p><ul class="summary-list">';
+        items.forEach(function (it) {
+          h += '<li class="summary-row"><span class="sname">' + esc(it.name) + '</span><span class="figures">' +
+            (it.done === it.total
+              ? '<span class="p">حضّر كل حصصه ✓ (' + it.done + "/" + it.total + ")</span>"
+              : '<span class="' + (it.done ? "" : "a") + '">حضّر ' + it.done + " من " + it.total + " حصص</span>") + "</span></li>";
+        });
+        return h + "</ul></div>";
+      }
+      function paintReport() {
+        var body = $("repBody");
+        if (!body) return;
+        var d = reportData();
+        if (!d.rows.length) {
+          body.innerHTML = lessonCoverageHtml() + '<div class="card"><p class="muted" style="margin:0">لا يوجد أي حضور مسجل لهذا اليوم بعد — سجّل الحضور أولًا من تبويب «حضور الطلاب» و«حضور المعلمين».</p></div>';
+          return;
+        }
+        var html = lessonCoverageHtml() + '<div class="stat-row">' +
+          '<div class="stat"><div class="big" style="color:var(--present)">' + d.presentCount + '</div><div class="lbl">إجمالي الحاضرين</div></div>' +
+          '<div class="stat"><div class="big" style="color:var(--absent)">' + d.absentStudents.length + '</div><div class="lbl">طالب غائب</div></div>' +
+          '<div class="stat"><div class="big" style="color:var(--absent)">' + d.absentTeachers.length + '</div><div class="lbl">معلم غائب</div></div></div>';
+        html += '<div class="card" style="margin-bottom:1rem"><h2>المعلمون الغائبون</h2>';
+        if (d.absentTeachers.length) {
+          html += '<ul class="name-chips">' + d.absentTeachers.map(function (r) { return "<li>" + esc(r.person_name) + "</li>"; }).join("") + "</ul>";
+        } else html += '<p class="empty-note" style="margin:0">لا يوجد معلمون غائبون في هذا اليوم ✓</p>';
+        html += "</div>";
+        html += '<div class="card" style="margin-bottom:1rem"><h2>حضور وغياب كل معلم — كل معلم على حدة</h2><ul class="summary-list">';
+        d.teacherStatus.forEach(function (t) {
+          html += '<li class="summary-row"><span class="sname"><button type="button" class="btn btn-ghost btn-sm" data-tjump="' + esc(t.name) + '" title="افتح سجل هذا المعلم">' + esc(t.name) + ' — سجله 📋</button> <button type="button" class="btn btn-ghost btn-sm" data-tstu2="' + esc(t.name) + '" title="افتح تحضير هذا المعلم لطلابه">تحضير طلابه 👨‍🎓</button></span><span class="figures">' +
+            (t.status ? '<span class="' + (t.status === "حاضر" ? "p" : "a") + '">' + esc(t.status) + "</span>" : '<span class="muted">لم يُسجَّل بعد</span>') +
+            "</span></li>";
+        });
+        html += "</ul></div>";
+        if (d.multiAbsent.length) {
+          html += '<div class="card" style="margin-bottom:1rem;border:2px solid var(--absent)"><h2 style="color:var(--absent)">⚠ طلاب غائبون في 3 مواد أو أكثر — ' + d.multiAbsent.length + ' طالب</h2>' +
+            '<p class="muted small" style="margin-top:-.4rem">قسم خاص بالإدارة فقط — الطلاب مرتبون من الأكثر إلى الأقل، وكل طالب مجمع تحته المعلمون (المواد) اللي سجّلوه غايب.</p>';
+          d.multiAbsent.forEach(function (s) {
+            html += '<div class="absent-group"><h3>' + esc(s.name) + ' — ' + esc(s.section) + ' — غايب في ' + s.teachers.length + ' مواد</h3>' +
+              '<ul class="name-chips">' + s.teachers.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul></div>";
+          });
+          html += "</div>";
+        }
+        html += '<div class="card"><h2>الطلاب الغائبون</h2>';
+        if (d.absentStudents.length) {
+          SECTIONS.forEach(function (sec) {
+            var names = d.bySection[sec];
+            if (!names || !names.length) return;
+            html += '<div class="absent-group"><h3>' + esc(sec) + ' — ' + names.length + ' غائب</h3><ul class="name-chips">' +
+              names.map(function (n) { return "<li>" + esc(n) + "</li>"; }).join("") + "</ul></div>";
+          });
+        } else html += '<p class="empty-note" style="margin:0">لا يوجد طلاب غائبون في هذا اليوم ✓</p>';
+        html += "</div>";
+        body.innerHTML = html;
+        Array.prototype.forEach.call(body.querySelectorAll("[data-tjump]"), function (b) {
+          b.addEventListener("click", function () {
+            state.tchFocus = b.getAttribute("data-tjump");
+            state.tab = "teachers";
+            renderTabs();
+            renderTab();
+          });
+        });
+        Array.prototype.forEach.call(body.querySelectorAll("[data-tstu2]"), function (b) {
+          b.addEventListener("click", function () {
+            state.tchStudents = b.getAttribute("data-tstu2");
+            state.tchStuDate = state.repDate;
+            state.tab = "teachers";
+            renderTabs();
+            renderTab();
+          });
+        });
+      }
+      function exportExcel() {
+        if (!state.repRows) { toast("انتظر تحميل التقرير أولًا", true); return; }
+        var d = reportData();
+        var day = state.repDate;
+        var summary = [
+          ["تقرير الغياب اليومي — ثانوية منارات المجد الأهلية"],
+          ["التاريخ", day],
+          ["إجمالي الحاضرين (طلاب ومعلمون)", String(d.presentCount)],
+          ["عدد الطلاب الغائبين", String(d.absentStudents.length)],
+          ["عدد المعلمين الغائبين", String(d.absentTeachers.length)],
+          [],
+          ["الشعبة", "عدد الغائبين"]
+        ];
+        SECTIONS.forEach(function (sec) {
+          var n = (d.bySection[sec] || []).length;
+          if (n) summary.push([sec, String(n)]);
+        });
+        var studentRows = [["اسم الطالب", "الشعبة"]];
+        d.absentStudents.slice().sort(function (a, b) {
+          var si = SECTIONS.indexOf(a.section) - SECTIONS.indexOf(b.section);
+          return si !== 0 ? si : a.person_name.localeCompare(b.person_name, "ar");
+        }).forEach(function (r) { studentRows.push([r.person_name, r.section || ""]); });
+        if (studentRows.length === 1) studentRows.push(["لا يوجد طلاب غائبون", ""]);
+        var teacherRows = [["اسم المعلم"]];
+        d.absentTeachers.forEach(function (r) { teacherRows.push([r.person_name]); });
+        if (teacherRows.length === 1) teacherRows.push(["لا يوجد معلمون غائبون"]);
+        var sheets = [
+          { name: "ملخص الغياب", rows: summary, colWidths: [46, 18] },
+          { name: "الطلاب الغائبون", rows: studentRows, colWidths: [38, 26] },
+          { name: "المعلمون الغائبون", rows: teacherRows, colWidths: [38] }
+        ];
+        if (d.multiAbsent && d.multiAbsent.length) {
+          var multiRows = [["اسم الطالب", "الشعبة", "عدد المواد", "المعلمون (المواد)"]];
+          d.multiAbsent.forEach(function (s) { multiRows.push([s.name, s.section, String(s.teachers.length), s.teachers.join("، ")]); });
+          sheets.push({ name: "غايب في 3 مواد فأكثر", rows: multiRows, colWidths: [38, 26, 12, 60] });
+        }
+        var blob = buildXlsxBlob(sheets);
+        downloadBlob(blob, "غياب-" + day + ".xlsx");
+        toast("تم تنزيل ملف الغياب اليومي");
+      }
+
+      /* ================= Repeated absence follow-up (admin) ================= */
+      function renderRepeatAbs() {
+        if (state.repAbsStudent) { renderRepeatStudent(); return; }
+        var secOpts = ['<option value="">كل الشعب</option>'].concat(SECTIONS.map(function (s) {
+          return '<option value="' + esc(s) + '"' + (state.repAbsSection === s ? " selected" : "") + '>' + esc(s) + '</option>';
+        })).join("");
+        var minOpts = [1, 2, 3, 5].map(function (n) {
+          return '<option value="' + n + '"' + (state.repAbsMin === n ? " selected" : "") + '>' + n + '+ يوم</option>';
+        }).join("");
+        $("tabContent").innerHTML = '<div class="card"><h2>متابعة غياب الطلاب — المتكرر غيابهم</h2>' +
+          '<p class="muted small" style="margin-top:0">الطلاب اللي اتسجلوا غايب في الفترة المختارة، مرتبين من الأكثر غيابًا — ودوس على اسم أي طالب عشان تشوف أيام غيابه ومين غيّبه في كل يوم.</p>' +
+          '<div class="toolbar">' +
+          '<label class="small muted">من</label><input type="date" id="repAbsFrom" value="' + state.repAbsFrom + '">' +
+          '<label class="small muted">إلى</label><input type="date" id="repAbsTo" value="' + state.repAbsTo + '">' +
+          '<label class="small muted">الحد الأدنى</label><select id="repAbsMin">' + minOpts + '</select>' +
+          '<label class="small muted">الشعبة</label><select id="repAbsSection">' + secOpts + '</select>' +
+          '</div>' +
+          '<div id="repAbsBody"><p class="muted">جارٍ التحميل…</p></div></div>';
+        $("repAbsFrom").addEventListener("change", function () { state.repAbsFrom = this.value; state.repAbsData = null; renderRepeatAbs(); });
+        $("repAbsTo").addEventListener("change", function () { state.repAbsTo = this.value; state.repAbsData = null; renderRepeatAbs(); });
+        $("repAbsMin").addEventListener("change", function () { state.repAbsMin = parseInt(this.value, 10) || 1; paintRepeatAbs(); });
+        $("repAbsSection").addEventListener("change", function () { state.repAbsSection = this.value; paintRepeatAbs(); });
+        if (state.repAbsData) { paintRepeatAbs(); return; }
+        api("subject_marks?select=student_name,section,day,teacher_name&status=eq." + encodeURIComponent("غايب") + "&day=gte." + state.repAbsFrom + "&day=lte." + state.repAbsTo + "&limit=10000")
+          .then(function (rows) { state.repAbsData = aggregateAbsence(rows || []); paintRepeatAbs(); })
+          .catch(function () { var b = $("repAbsBody"); if (b) b.innerHTML = '<p class="msg err">تعذّر تحميل البيانات — حاول مجددًا</p>'; });
+      }
+      function aggregateAbsence(rows) {
+        var map = {};
+        rows.forEach(function (r) {
+          var key = r.student_name + "|" + r.section;
+          if (!map[key]) map[key] = { name: r.student_name, section: r.section, days: {}, total: 0, lastDay: "" };
+          var e = map[key];
+          if (!e.days[r.day]) e.days[r.day] = [];
+          if (e.days[r.day].indexOf(r.teacher_name) < 0) e.days[r.day].push(r.teacher_name);
+          e.total++;
+          if (r.day > e.lastDay) e.lastDay = r.day;
+        });
+        return Object.keys(map).map(function (k) {
+          var e = map[k];
+          e.dayCount = Object.keys(e.days).length;
+          return e;
+        });
+      }
+      function repeatFiltered() {
+        return (state.repAbsData || []).filter(function (e) {
+          return e.dayCount >= state.repAbsMin && (!state.repAbsSection || e.section === state.repAbsSection);
+        }).sort(function (a, b) {
+          return b.dayCount - a.dayCount || b.total - a.total || a.name.localeCompare(b.name, "ar");
+        });
+      }
+      function paintRepeatAbs() {
+        var body = $("repAbsBody");
+        if (!body) return;
+        var list = repeatFiltered();
+        state.repAbsListCache = list;
+        if (!list.length) {
+          body.innerHTML = '<p class="muted">لا يوجد طلاب بالحد الأدنى ده في الفترة والشعبة المختارة.</p>';
+          return;
+        }
+        var rows = list.map(function (e, i) {
+          return '<tr><td>' + (i + 1) + '</td>' +
+            '<td><button type="button" class="btn btn-ghost btn-sm rep-stu" data-name="' + esc(e.name) + '" data-section="' + esc(e.section) + '">' + esc(e.name) + '</button></td>' +
+            '<td>' + esc(e.section) + '</td>' +
+            '<td><span class="pr-badge a">' + e.dayCount + ' يوم</span></td>' +
+            '<td>' + e.total + ' حصة</td>' +
+            '<td>' + esc(fmtDay(e.lastDay)) + '</td></tr>';
+        }).join("");
+        body.innerHTML = '<div class="toolbar" style="margin:.4rem 0 .7rem"><span class="pr-chip a">عدد الطلاب: ' + list.length + '</span>' +
+          '<button type="button" class="btn btn-green btn-sm" id="repAbsExcel">⬇ تصدير القائمة Excel</button></div>' +
+          '<div style="overflow-x:auto"><table class="rep-table"><thead><tr><th>م</th><th>الطالب</th><th>الشعبة</th><th>أيام الغياب</th><th>حصص الغياب</th><th>آخر يوم غاب</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+        Array.prototype.forEach.call(body.querySelectorAll(".rep-stu"), function (b) {
+          b.addEventListener("click", function () {
+            state.repAbsStudent = { name: b.getAttribute("data-name"), section: b.getAttribute("data-section") };
+            renderRepeatAbs();
+          });
+        });
+        $("repAbsExcel").addEventListener("click", exportRepeatExcel);
+      }
+      function exportRepeatExcel() {
+        var list = state.repAbsListCache || [];
+        var rows = [["اسم الطالب", "الشعبة", "أيام الغياب", "حصص الغياب", "آخر يوم غاب"]];
+        list.forEach(function (e) { rows.push([e.name, e.section, String(e.dayCount), String(e.total), e.lastDay]); });
+        var summary = [
+          ["ثانوية منارات المجد الأهلية — متابعة غياب الطلاب"],
+          ["من", state.repAbsFrom], ["إلى", state.repAbsTo],
+          ["الحد الأدنى", state.repAbsMin + " يوم"],
+          ["الشعبة", state.repAbsSection || "كل الشعب"],
+          ["عدد الطلاب", String(list.length)]
+        ];
+        var blob = buildXlsxBlob([
+          { name: "ملخص", rows: summary, colWidths: [22, 30] },
+          { name: "الطلاب المتكرر غيابهم", rows: rows, colWidths: [36, 26, 14, 14, 16] }
+        ]);
+        downloadBlob(blob, "متابعة-الغياب-" + state.repAbsFrom + "-" + state.repAbsTo + ".xlsx");
+        toast("تم تنزيل ملف متابعة الغياب");
+      }
+      function renderRepeatStudent() {
+        var sel = state.repAbsStudent;
+        var e = (state.repAbsData || []).filter(function (x) { return x.name === sel.name && x.section === sel.section; })[0];
+        var head = '<div class="card"><button type="button" class="btn btn-ghost btn-sm" id="repBack">→ رجوع لقائمة المتابعة</button>' +
+          '<h2 style="margin:.6rem 0 .3rem">' + esc(sel.name) + '</h2>' +
+          '<p class="muted small" style="margin:0 0 .8rem">' + esc(sel.section) + ' — الفترة من ' + esc(fmtDay(state.repAbsFrom)) + ' إلى ' + esc(fmtDay(state.repAbsTo)) + '</p>';
+        if (!e) {
+          $("tabContent").innerHTML = head + '<p class="muted">لا توجد بيانات غياب للطالب ده في الفترة دي.</p></div>';
+        } else {
+          var days = Object.keys(e.days).sort().reverse();
+          var blocks = days.map(function (d) {
+            var tchs = e.days[d];
+            return '<div style="border:1px solid var(--border,#e5e7eb);border-radius:10px;padding:.7rem .9rem;margin-bottom:.6rem">' +
+              '<div style="font-weight:800;margin-bottom:.35rem">📅 ' + esc(fmtDay(d)) + ' <span class="muted small">— غاب في ' + tchs.length + (tchs.length === 1 ? ' مادة' : ' مواد') + '</span></div>' +
+              '<div><span class="muted small">غيّبه: </span>' + tchs.map(function (t) { return '<span class="pr-badge a" style="margin:0 0 .3rem .3rem">' + esc(t) + '</span>'; }).join("") + '</div></div>';
+          }).join("");
+          $("tabContent").innerHTML = head +
+            '<div class="toolbar" style="margin-bottom:.8rem"><span class="pr-chip a">أيام الغياب: ' + e.dayCount + '</span>' +
+            '<span class="pr-chip">حصص الغياب: ' + e.total + '</span>' +
+            '<span class="pr-chip">آخر يوم غاب: ' + esc(fmtDay(e.lastDay)) + '</span></div>' + blocks + '</div>';
+        }
+        $("repBack").addEventListener("click", function () { state.repAbsStudent = null; renderRepeatAbs(); });
+      }
+
+      /* ================= History ================= */
+      function renderHistory() {
+        var mine = mySections();
+        var secOpts = ["الكل"].concat(mine);
+        if (secOpts.indexOf(state.histSection) < 0) state.histSection = "الكل";
+        var html = '<div class="card" style="margin-bottom:1rem"><h2>الأيام المسجلة</h2><div id="histDays"><p class="muted">جارٍ التحميل…</p></div></div>';
+        html += '<div class="card"><h2>ملخص حضور الطلاب</h2>' +
+          '<div class="toolbar"><div class="field"><label for="histSection">الشعبة</label><select id="histSection">' +
+          secOpts.map(function (s) { return '<option value="' + esc(s) + '"' + (s === state.histSection ? " selected" : "") + ">" + esc(s) + "</option>"; }).join("") +
+          '</select></div></div><div id="histBody"><p class="muted">جارٍ التحميل…</p></div></div>';
+        $("tabContent").innerHTML = html;
+        $("histSection").addEventListener("change", function () { state.histSection = this.value; paintHistorySummary(); });
+        api("attendance?select=day,kind,person_name,section,status&order=day.desc&limit=10000")
+          .then(function (rows) {
+            if (state.tab !== "history") return;
+            state.histRows = rows || [];
+            paintHistoryDays();
+            paintHistorySummary();
+          })
+          .catch(function () {
+            var dEl = $("histDays"), bEl = $("histBody");
+            if (dEl) dEl.innerHTML = '<p style="color:var(--absent);font-weight:700">تعذّر تحميل السجل.</p>';
+            if (bEl) bEl.innerHTML = "";
+          });
+      }
+      function paintHistoryDays() {
+        var el = $("histDays");
+        if (!el) return;
+        var days = [];
+        (state.histRows || []).forEach(function (r) { if (days.indexOf(r.day) < 0) days.push(r.day); });
+        if (!days.length) { el.innerHTML = '<p class="muted" style="margin:0">لا توجد أيام مسجلة بعد.</p>'; return; }
+        el.innerHTML = '<div class="day-chips">' + days.map(function (d) {
+          var absent = (state.histRows || []).filter(function (r) { return r.day === d && r.status === "غايب"; }).length;
+          return '<span class="day-chip">' + esc(d) + ' — غياب: ' + absent + "</span>";
+        }).join("") + "</div>" +
+        '<p class="muted small" style="margin:0">لعرض غياب يوم معين بالتفصيل، افتح تبويب «تقرير المدير» واختر اليوم' + (state.user.role === "admin" ? "." : " (للإدارة).") + "</p>";
+      }
+      function paintHistorySummary() {
+        var el = $("histBody");
+        if (!el) return;
+        var rows = (state.histRows || []).filter(function (r) { return r.kind === "student"; });
+        var agg = {};
+        rows.forEach(function (r) {
+          var k = r.person_name + "|" + (r.section || "");
+          if (!agg[k]) agg[k] = { name: r.person_name, section: r.section || "", p: 0, a: 0 };
+          if (r.status === "حاضر") agg[k].p++; else if (r.status === "غايب") agg[k].a++;
+        });
+        var mine = mySections();
+        var list = state.students.filter(function (s) {
+          return mine.indexOf(s.section) >= 0 && (state.histSection === "الكل" || s.section === state.histSection);
+        });
+        if (!list.length) { el.innerHTML = '<p class="muted">لا يوجد طلاب لعرضهم.</p>'; return; }
+        var html = '<ul class="summary-list">';
+        list.forEach(function (s) {
+          var a = agg[s.name + "|" + s.section] || { p: 0, a: 0 };
+          var total = a.p + a.a;
+          var pct = total ? Math.round((a.p / total) * 100) : null;
+          html += '<li class="summary-row"><span class="sname">' + esc(s.name) + ' <span class="muted small">(' + esc(s.section) + ')</span></span>' +
+            '<span class="figures"><span class="p">حاضر: ' + a.p + '</span><span class="a">غائب: ' + a.a + "</span>" +
+            "<span>نسبة الحضور: " + (pct === null ? "—" : pct + "%") + "</span></span></li>";
+        });
+        html += "</ul>";
+        el.innerHTML = html;
+      }
+
+      /* ================= Admin panel ================= */
+      function renderAdmin() {
+        var subs = [
+          { id: "people", label: "كلمات المرور والشُّعب المسندة" },
+          { id: "students", label: "إدارة الطلاب" },
+          { id: "addperson", label: "إضافة معلم / إداري" }
+        ];
+        var html = '<div class="admin-subtabs">' + subs.map(function (s) {
+          return '<button type="button" class="tab-btn' + (state.adminSub === s.id ? " active" : "") + '" data-sub="' + s.id + '">' + s.label + "</button>";
+        }).join("") + "</div>";
+        html += '<div id="adminBody"></div>';
+        $("tabContent").innerHTML = html;
+        Array.prototype.forEach.call(document.querySelectorAll("[data-sub]"), function (b) {
+          b.addEventListener("click", function () { state.adminSub = b.getAttribute("data-sub"); renderAdmin(); });
+        });
+        if (state.adminSub === "people") paintAdminPeople();
+        else if (state.adminSub === "students") paintAdminStudents();
+        else paintAdminAddPerson();
+      }
+      function paintAdminPeople() {
+        var body = $("adminBody");
+        if (!state.adminPersonId || !state.people.some(function (p) { return p.id === state.adminPersonId; })) {
+          state.adminPersonId = state.people.length ? state.people[0].id : null;
+        }
+        var person = state.people.filter(function (p) { return p.id === state.adminPersonId; })[0];
+        var html = '<div class="admin-grid">';
+        html += '<div class="card"><h2>الأشخاص</h2><ul class="people-list">' + state.people.map(function (p) {
+          return '<li><button type="button" data-pid="' + p.id + '"' + (person && p.id === person.id ? ' class="active"' : "") + ">" + esc(p.name) +
+            '<span class="role-tag">' + (p.role === "admin" ? "إدارة" : "معلم") + "</span></button></li>";
+        }).join("") + "</ul></div>";
+        html += '<div class="card" id="personEditor">';
+        if (person) {
+          var secs = person.sections || [];
+          html += "<h2>تعديل: " + esc(person.name) + "</h2>";
+          html += '<div class="editor-grid"><div>' +
+            '<div class="field" style="margin-bottom:.9rem"><label for="peName">الاسم</label><br><input id="peName" value="' + esc(person.name) + '" style="width:100%"></div>' +
+            '<div class="field" style="margin-bottom:.9rem"><label for="pePass">كلمة المرور</label><br><input id="pePass" value="' + esc(person.password) + '" inputmode="numeric" style="width:100%"></div>' +
+            '<div class="field" style="margin-bottom:1rem"><label for="peRole">الدور</label><br><select id="peRole" style="width:100%">' +
+            '<option value="teacher"' + (person.role === "teacher" ? " selected" : "") + '>معلم</option>' +
+            '<option value="admin"' + (person.role === "admin" ? " selected" : "") + ">إدارة (مدير / وكيل)</option></select></div>" +
+            '<div style="display:flex;gap:.6rem;flex-wrap:wrap"><button type="button" class="btn btn-primary" id="peSave">حفظ التعديلات</button>' +
+            '<button type="button" class="btn btn-danger-ghost" id="peDelete">حذف هذا الشخص</button></div>' +
+            '<p class="save-msg" id="peMsg" style="margin-top:.7rem"></p></div>';
+          html += '<div class="check-panel"><h4>الشُّعب المسندة</h4><div class="counter" id="peCounter"></div><ul class="check-list">' +
+            SECTIONS.map(function (s) {
+              return '<li><label><input type="checkbox" class="pe-sec" value="' + esc(s) + '"' + (secs.indexOf(s) >= 0 ? " checked" : "") + ">" + esc(s) + "</label></li>";
+            }).join("") + "</ul></div>";
+          html += "</div>";
+        } else html += '<p class="muted">لا يوجد أشخاص.</p>';
+        html += "</div></div>";
+        body.innerHTML = html;
+        Array.prototype.forEach.call(body.querySelectorAll("[data-pid]"), function (b) {
+          b.addEventListener("click", function () { state.adminPersonId = Number(b.getAttribute("data-pid")); paintAdminPeople(); });
+        });
+        if (!person) return;
+        function updateCounter() {
+          var n = body.querySelectorAll(".pe-sec:checked").length;
+          $("peCounter").textContent = n + " من " + SECTIONS.length + " مسندة";
+        }
+        updateCounter();
+        Array.prototype.forEach.call(body.querySelectorAll(".pe-sec"), function (c) { c.addEventListener("change", updateCounter); });
+        $("peSave").addEventListener("click", function () {
+          var msg = $("peMsg");
+          var newSecs = Array.prototype.map.call(body.querySelectorAll(".pe-sec:checked"), function (c) { return c.value; });
+          var payload = { name: $("peName").value.trim(), password: $("pePass").value.trim(), role: $("peRole").value, sections: newSecs };
+          if (!payload.name || !payload.password) { msg.className = "save-msg err"; msg.textContent = "الاسم وكلمة المرور مطلوبان."; return; }
+          msg.className = "save-msg"; msg.textContent = "جارٍ الحفظ…";
+          api("people?id=eq." + person.id, { method: "PATCH", body: payload, prefer: "return=minimal" })
+            .then(function () { return loadAll(); })
+            .then(function () {
+              if (state.user && state.user.id === person.id) state.user = state.people.filter(function (p) { return p.id === person.id; })[0] || state.user;
+              buildLoginNames();
+              msg.className = "save-msg ok"; msg.textContent = "تم الحفظ في قاعدة البيانات ✓";
+              toast("تم حفظ التعديلات");
+              paintAdminPeople();
+            })
+            .catch(function () { msg.className = "save-msg err"; msg.textContent = "فشل الحفظ — تحقق من الاتصال."; });
+        });
+        $("peDelete").addEventListener("click", function () {
+          var msg = $("peMsg");
+          if (state.user && state.user.id === person.id) { msg.className = "save-msg err"; msg.textContent = "لا يمكنك حذف حسابك الحالي."; return; }
+          msg.className = "save-msg"; msg.textContent = "جارٍ الحذف…";
+          api("people?id=eq." + person.id, { method: "DELETE", prefer: "return=minimal" })
+            .then(function () { return loadAll(); })
+            .then(function () { state.adminPersonId = null; buildLoginNames(); toast("تم حذف الشخص"); paintAdminPeople(); })
+            .catch(function () { msg.className = "save-msg err"; msg.textContent = "فشل الحذف."; });
+        });
+      }
+      function paintAdminStudents() {
+        var body = $("adminBody");
+        var sec = state.adminStudentSection;
+        var html = '<div class="card"><h2>إدارة الطلاب</h2>';
+        html += '<div class="form-row">' +
+          '<div class="field"><label for="asSection">الشعبة</label><select id="asSection">' +
+          SECTIONS.map(function (s) { return '<option value="' + esc(s) + '"' + (s === sec ? " selected" : "") + ">" + esc(s) + "</option>"; }).join("") + "</select></div>" +
+          '<div class="field" style="flex:1 1 220px"><label for="asNewName">اسم طالب جديد</label><input id="asNewName" placeholder="الاسم الكامل" style="width:100%"></div>' +
+          '<button type="button" class="btn btn-primary" id="asAdd">إضافة الطالب</button></div>';
+        html += '<p class="save-msg" id="asMsg" style="margin-bottom:.7rem"></p>';
+        var list = studentsOf(sec);
+        html += "<h3 style='margin:.4rem 0 .6rem;color:var(--accent)'>" + esc(sec) + " — " + list.length + " طالب</h3>";
+        html += '<ul class="admin-students">' + list.map(function (s) {
+          return '<li><input value="' + esc(s.name) + '" data-sid="' + s.id + '" aria-label="اسم الطالب">' +
+            '<button type="button" class="icon-btn" data-save="' + s.id + '">حفظ</button>' +
+            '<button type="button" class="icon-btn danger" data-del="' + s.id + '">حذف</button></li>';
+        }).join("") + "</ul></div>";
+        body.innerHTML = html;
+        $("asSection").addEventListener("change", function () { state.adminStudentSection = this.value; paintAdminStudents(); });
+        $("asAdd").addEventListener("click", function () {
+          var name = $("asNewName").value.trim();
+          var msg = $("asMsg");
+          if (!name) { msg.className = "save-msg err"; msg.textContent = "اكتب اسم الطالب أولًا."; return; }
+          msg.className = "save-msg"; msg.textContent = "جارٍ الإضافة…";
+          api("students", { method: "POST", body: { name: name, section: sec }, prefer: "return=minimal" })
+            .then(function () { return loadAll(); })
+            .then(function () { toast("تمت إضافة الطالب"); paintAdminStudents(); })
+            .catch(function () { msg.className = "save-msg err"; msg.textContent = "فشلت الإضافة."; });
+        });
+        Array.prototype.forEach.call(body.querySelectorAll("[data-save]"), function (b) {
+          b.addEventListener("click", function () {
+            var id = b.getAttribute("data-save");
+            var input = body.querySelector('input[data-sid="' + id + '"]');
+            var name = input.value.trim();
+            if (!name) { toast("اسم الطالب لا يمكن أن يكون فارغًا", true); return; }
+            api("students?id=eq." + id, { method: "PATCH", body: { name: name }, prefer: "return=minimal" })
+              .then(function () { return loadAll(); })
+              .then(function () { toast("تم حفظ اسم الطالب"); })
+              .catch(function () { toast("فشل الحفظ", true); });
+          });
+        });
+        Array.prototype.forEach.call(body.querySelectorAll("[data-del]"), function (b) {
+          b.addEventListener("click", function () {
+            var id = b.getAttribute("data-del");
+            api("students?id=eq." + id, { method: "DELETE", prefer: "return=minimal" })
+              .then(function () { return loadAll(); })
+              .then(function () { toast("تم حذف الطالب"); paintAdminStudents(); })
+              .catch(function () { toast("فشل الحذف", true); });
+          });
+        });
+      }
+      function paintAdminAddPerson() {
+        var body = $("adminBody");
+        body.innerHTML = '<div class="card"><h2>إضافة معلم / إداري جديد</h2>' +
+          '<div class="form-row">' +
+          '<div class="field" style="flex:1 1 200px"><label for="npName">الاسم</label><input id="npName" style="width:100%"></div>' +
+          '<div class="field"><label for="npPass">كلمة المرور</label><input id="npPass" inputmode="numeric"></div>' +
+          '<div class="field"><label for="npRole">الدور</label><select id="npRole"><option value="teacher">معلم</option><option value="admin">إدارة</option></select></div>' +
+          '<button type="button" class="btn btn-primary" id="npAdd">إضافة</button></div>' +
+          '<p class="save-msg" id="npMsg"></p>' +
+          '<p class="muted small">بعد الإضافة، افتح تبويب «كلمات المرور والشُّعب المسندة» لإسناد الشُّعب لهذا الشخص.</p></div>';
+        $("npAdd").addEventListener("click", function () {
+          var msg = $("npMsg");
+          var name = $("npName").value.trim(), pass = $("npPass").value.trim();
+          if (!name || !pass) { msg.className = "save-msg err"; msg.textContent = "الاسم وكلمة المرور مطلوبان."; return; }
+          msg.className = "save-msg"; msg.textContent = "جارٍ الإضافة…";
+          api("people", { method: "POST", body: { name: name, password: pass, role: $("npRole").value, sections: [] }, prefer: "return=representation" })
+            .then(function (rows) { return loadAll().then(function () { return rows; }); })
+            .then(function (rows) {
+              buildLoginNames();
+              if (rows && rows[0]) state.adminPersonId = rows[0].id;
+              state.adminSub = "people";
+              toast("تمت إضافة الشخص — أسند له الشُّعب الآن");
+              renderAdmin();
+            })
+            .catch(function () { msg.className = "save-msg err"; msg.textContent = "فشلت الإضافة."; });
+        });
+      }
+
+      /* ================= Minimal .xlsx writer (real Excel file, RTL sheets) ================= */
+      function escapeXml(s) {
+        return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+      }
+      var CRC_TABLE = (function () {
+        var table = new Uint32Array(256);
+        for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; table[n] = c >>> 0; }
+        return table;
+      })();
+      function crc32(bytes) {
+        var crc = 0xffffffff;
+        for (var i = 0; i < bytes.length; i++) crc = CRC_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+        return (crc ^ 0xffffffff) >>> 0;
+      }
+      function zipStore(files) {
+        var encoder = new TextEncoder();
+        var chunks = [], central = [], offset = 0;
+        var now = new Date();
+        var dosTime = ((now.getHours() & 0x1f) << 11) | ((now.getMinutes() & 0x3f) << 5) | ((now.getSeconds() >> 1) & 0x1f);
+        var dosDate = (((now.getFullYear() - 1980) & 0x7f) << 9) | (((now.getMonth() + 1) & 0xf) << 5) | (now.getDate() & 0x1f);
+        files.forEach(function (f) {
+          var nameBytes = encoder.encode(f.name);
+          var crc = crc32(f.data);
+          var local = new DataView(new ArrayBuffer(30));
+          local.setUint32(0, 0x04034b50, true); local.setUint16(4, 20, true); local.setUint16(6, 0x0800, true);
+          local.setUint16(8, 0, true); local.setUint16(10, dosTime, true); local.setUint16(12, dosDate, true);
+          local.setUint32(14, crc, true); local.setUint32(18, f.data.length, true); local.setUint32(22, f.data.length, true);
+          local.setUint16(26, nameBytes.length, true); local.setUint16(28, 0, true);
+          chunks.push(new Uint8Array(local.buffer), nameBytes, f.data);
+          var cen = new DataView(new ArrayBuffer(46));
+          cen.setUint32(0, 0x02014b50, true); cen.setUint16(4, 20, true); cen.setUint16(6, 20, true); cen.setUint16(8, 0x0800, true);
+          cen.setUint16(10, 0, true); cen.setUint16(12, dosTime, true); cen.setUint16(14, dosDate, true);
+          cen.setUint32(16, crc, true); cen.setUint32(20, f.data.length, true); cen.setUint32(24, f.data.length, true);
+          cen.setUint16(28, nameBytes.length, true); cen.setUint32(42, offset, true);
+          central.push(new Uint8Array(cen.buffer), nameBytes);
+          offset += 30 + nameBytes.length + f.data.length;
+        });
+        var centralSize = central.reduce(function (n, c) { return n + c.length; }, 0);
+        var end = new DataView(new ArrayBuffer(22));
+        end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+        end.setUint32(12, centralSize, true); end.setUint32(16, offset, true);
+        var all = chunks.concat(central, [new Uint8Array(end.buffer)]);
+        var out = new Uint8Array(all.reduce(function (n, c) { return n + c.length; }, 0));
+        var pos = 0;
+        all.forEach(function (c) { out.set(c, pos); pos += c.length; });
+        return out;
+      }
+      function colName(index) {
+        var n = index + 1, s = "";
+        while (n > 0) { var rem = (n - 1) % 26; s = String.fromCharCode(65 + rem) + s; n = Math.floor((n - 1) / 26); }
+        return s;
+      }
+      function sheetXml(sheet) {
+        var cols = (sheet.colWidths || []).map(function (w, i) {
+          return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>';
+        }).join("");
+        var rowsXml = sheet.rows.map(function (row, r) {
+          var cells = row.map(function (value, c) {
+            var ref = colName(c) + (r + 1);
+            var style = r === 0 ? ' s="1"' : "";
+            if (value === "") return '<c r="' + ref + '"' + style + "/>";
+            return '<c r="' + ref + '" t="inlineStr"' + style + '><is><t xml:space="preserve">' + escapeXml(value) + "</t></is></c>";
+          }).join("");
+          return '<row r="' + (r + 1) + '">' + cells + "</row>";
+        }).join("");
+        return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+          '<sheetViews><sheetView workbookViewId="0" rightToLeft="1"/></sheetViews>' +
+          (cols ? "<cols>" + cols + "</cols>" : "") +
+          "<sheetData>" + rowsXml + "</sheetData></worksheet>";
+      }
+      function buildXlsxBlob(sheets) {
+        var encoder = new TextEncoder();
+        var sheetParts = sheets.map(function (s, i) {
+          return { name: "xl/worksheets/sheet" + (i + 1) + ".xml", data: encoder.encode(sheetXml(s)) };
+        });
+        var contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+          '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+          '<Default Extension="xml" ContentType="application/xml"/>' +
+          '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+          '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+          sheets.map(function (_, i) {
+            return '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
+          }).join("") + "</Types>";
+        var rootRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+          '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+        var workbook = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' +
+          sheets.map(function (s, i) { return '<sheet name="' + escapeXml(s.name) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>'; }).join("") +
+          "</sheets></workbook>";
+        var workbookRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+          sheets.map(function (_, i) {
+            return '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>';
+          }).join("") +
+          '<Relationship Id="rId' + (sheets.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+        var styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+          '<fonts count="2"><font><sz val="12"/><name val="Calibri"/></font><font><b/><sz val="12"/><name val="Calibri"/></font></fonts>' +
+          '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
+          '<borders count="1"><border/></borders>' +
+          '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+          '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>';
+        var bytes = zipStore([
+          { name: "[Content_Types].xml", data: encoder.encode(contentTypes) },
+          { name: "_rels/.rels", data: encoder.encode(rootRels) },
+          { name: "xl/workbook.xml", data: encoder.encode(workbook) },
+          { name: "xl/_rels/workbook.xml.rels", data: encoder.encode(workbookRels) },
+          { name: "xl/styles.xml", data: encoder.encode(styles) }
+        ].concat(sheetParts));
+        return new Blob([bytes.buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      }
+      function downloadBlob(blob, filename) {
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url; a.download = filename;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+        showShareOutBar(blob, filename);
+      }
+
+      /* ================= Share out: offer the exported file to WhatsApp etc. ================= */
+      var shareOutTimer = null, lastExport = null;
+      function showShareOutBar(blob, filename) {
+        lastExport = { blob: blob, filename: filename };
+        var bar = $("shareOutBar");
+        if (!bar) {
+          bar = document.createElement("div");
+          bar.id = "shareOutBar";
+          bar.innerHTML = '<span>تم تصدير الملف ✓</span><span class="fname"></span>' +
+            '<button type="button" class="share-btn">📤 مشاركة</button>' +
+            '<button type="button" class="close-btn" aria-label="إغلاق">✕</button>';
+          document.body.appendChild(bar);
+          bar.querySelector(".close-btn").addEventListener("click", function () { bar.classList.remove("show"); });
+          bar.querySelector(".share-btn").addEventListener("click", shareLastExport);
+        }
+        bar.querySelector(".fname").textContent = filename || "";
+        bar.classList.add("show");
+        clearTimeout(shareOutTimer);
+        shareOutTimer = setTimeout(function () { bar.classList.remove("show"); }, 15000);
+      }
+      function shareLastExport() {
+        if (!lastExport) return;
+        var file = null;
+        try { file = new File([lastExport.blob], lastExport.filename, { type: lastExport.blob.type || "application/octet-stream" }); } catch (e) { file = null; }
+        if (file && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+          navigator.share({ files: [file], title: lastExport.filename }).catch(function () {});
+        } else {
+          toast("المشاركة غير مدعومة في هذا المتصفح — الملف اتنزّل عادي", true);
+        }
+      }
+
+      /* ================= Share in: files shared into the app from Android ================= */
+      var SHARE_FN = SB_URL.replace("/rest/v1/", "/functions/v1/") + "share-in";
+      function showShareNotice(html, id) {
+        var wrap = $("shareNotices");
+        if (!wrap) {
+          wrap = document.createElement("div");
+          wrap.id = "shareNotices";
+          document.body.appendChild(wrap);
+        }
+        if (id && document.getElementById(id)) return;
+        var d = document.createElement("div");
+        d.className = "share-notice";
+        if (id) d.id = id;
+        var span = document.createElement("span");
+        span.innerHTML = html;
+        d.appendChild(span);
+        var x = document.createElement("button");
+        x.type = "button"; x.className = "close-btn"; x.textContent = "✕"; x.setAttribute("aria-label", "إغلاق");
+        x.addEventListener("click", function () { d.remove(); });
+        d.appendChild(x);
+        wrap.appendChild(d);
+      }
+      function hideShareNotice(id) { var el = document.getElementById(id); if (el) el.remove(); }
+      /* Capture ?share=CODE[,CODE2...] on page load, stash the codes, and clean the URL. */
+      function captureShareParam() {
+        try {
+          var codes = [];
+          var u = new URL(location.href);
+          var raw = u.searchParams.get("share");
+          if (raw) {
+            codes = raw.split(",").map(function (c) { return c.trim(); }).filter(Boolean);
+            u.searchParams.delete("share");
+            history.replaceState(null, "", u.pathname + (u.search ? u.search : "") + (u.hash || ""));
+          }
+          var prev = [];
+          try { prev = JSON.parse(sessionStorage.getItem("pendingShare") || "[]"); } catch (e) { prev = []; }
+          if (!Array.isArray(prev)) prev = [];
+          var merged = prev.slice();
+          codes.forEach(function (c) { if (merged.indexOf(c) < 0) merged.push(c); });
+          if (merged.length) sessionStorage.setItem("pendingShare", JSON.stringify(merged.slice(0, 10)));
+          else sessionStorage.removeItem("pendingShare");
+        } catch (e) {}
+      }
+      /* After a successful login: fetch the shared files once and route them into the import flows. */
+      function processPendingShares() {
+        var codes = [];
+        try { codes = JSON.parse(sessionStorage.getItem("pendingShare") || "[]"); } catch (e) { codes = []; }
+        if (!Array.isArray(codes) || !codes.length || !state.user) return;
+        sessionStorage.removeItem("pendingShare");
+        if (state.user.role !== "teacher") {
+          showShareNotice("الملفات المشتركة للاستيراد تصل لحسابات المعلمين", "shareAdminNote");
+          return;
+        }
+        toast("جارٍ جلب الملفات المشتركة…");
+        var sheets = [], images = [], others = [], failed = 0;
+        var chain = Promise.resolve();
+        codes.forEach(function (code) {
+          chain = chain.then(function () {
+            return fetch(SHARE_FN + "?code=" + encodeURIComponent(code), {
+              headers: { apikey: SB_KEY, Authorization: "Bearer " + SB_KEY }
+            }).then(function (r) {
+              if (!r.ok) throw new Error("fn-" + r.status);
+              var name = "shared-file";
+              try { name = decodeURIComponent(r.headers.get("X-File-Name") || "") || name; } catch (e) {}
+              return r.blob().then(function (blob) {
+                var file = new File([blob], name, { type: blob.type || "" });
+                if (/\.(xlsx|xls|csv)$/i.test(name) || /spreadsheet|ms-excel|\bcsv\b/.test(file.type)) sheets.push(file);
+                else if (/^image\//.test(file.type) || /\.(png|jpe?g|webp|gif|bmp|heic|heif)$/i.test(name)) images.push(file);
+                else others.push(name);
+              });
+            }).catch(function () { failed++; });
+          });
+        });
+        chain.then(function () {
+          if (failed) showShareNotice("⚠️ تعذّر جلب " + failed + " من الملفات المشتركة — يمكن تكون صلاحيتها انتهت (الملفات المشتركة بتفضل متاحة ساعتين بس).", "shareFailNote");
+          others.forEach(function (n) { showShareNotice("وصل ملف غير مدعوم للاستيراد: " + esc(n)); });
+          if (images.length) {
+            state.pendingShareImages = images;
+            showShareNotice("📷 وصلتك صورة مشتركة — افتح أي شعبة واضغط «استيراد من صور» وهتتقرأ على طول", "shareImgNotice");
+          }
+          if (sheets.length) {
+            if (state.tab !== "students") { state.tab = "students"; renderTabs(); renderTab(); }
+            bulkImportFiles(sheets);
+          }
+        });
+      }
+
+      captureShareParam();
+      boot();
+    </script>
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", function () {
+          navigator.serviceWorker.register("/sw.js").catch(function () {});
+        });
+      }
+    </script>
+  </body>
+</html>

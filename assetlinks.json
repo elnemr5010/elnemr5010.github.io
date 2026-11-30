@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "app.netlify.manarat_attendance.twa",
+    "sha256_cert_fingerprints": ["FE:E0:9C:9E:AE:14:2C:4A:52:76:50:4F:08:70:53:F8:75:33:5F:07:B0:D0:86:D5:20:66:BE:07:1F:DF:9E:4F"]
+  }
+}]
