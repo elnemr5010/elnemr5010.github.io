@@ -314,6 +314,9 @@
       .pr-table.lesson thead th { background: #10293f; border-bottom: 3px solid #c9a227; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       .pr-table.lesson tbody tr:nth-child(even) td { background: #eef3f8; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       .pr-none { text-align: center; font-size: 1.05rem; font-weight: 800; color: #166534; padding: 1.2rem 0 .4rem; }
+
+      /* ===== Standalone shareable section-absence PDF (html2pdf, off-screen template) ===== */
+      #secPdfTpl { position: fixed; top: 0; left: -10000px; width: 794px; background: #fff; color: #111; padding: 26px 28px; z-index: -1; font-family: "Cairo", sans-serif; }
     </style>
   </head>
   <body>
@@ -800,6 +803,7 @@
             '<input type="file" id="ocrFile" accept="image/*" multiple style="display:none">' +
             '<button type="button" class="btn btn-ghost btn-sm" id="voiceBtn">🎤 تحضير صوتي</button>') +
           '<button type="button" class="btn btn-ghost btn-sm" id="exportPdf">📄 كشف PDF</button>' +
+          '<button type="button" class="btn btn-ghost btn-sm" id="sectionPdfShare">📤 غياب الفصل PDF</button>' +
           (state.attPeriod ? '<button type="button" class="btn btn-ghost btn-sm" id="lessonPdf">📄 تصدير غياب الحصة PDF</button>' : '') +
           '<span class="muted small" id="attCount"></span></div>';
         html += '<ul class="student-list">';
@@ -863,6 +867,8 @@
         }
         var ep = $("exportPdf");
         if (ep) ep.addEventListener("click", printRosterPdf);
+        var sps = $("sectionPdfShare");
+        if (sps) sps.addEventListener("click", exportSectionAbsencePdf);
         var lp = $("lessonPdf");
         if (lp) lp.addEventListener("click", exportCurrentLessonPdf);
         $("exportSectionBtn").addEventListener("click", exportSectionExcel);
@@ -1721,6 +1727,85 @@
         var g = (state.dayAbsLessonGroups || [])[idx];
         if (!g) return;
         printLessonAbsence({ day: state.dayAbsDate, period: g.period, subject: g.subject, teacher: state.user ? state.user.name : "", section: g.section, names: g.names });
+      }
+
+      /* ============ Section absence: standalone colored PDF file, shared immediately ============ */
+      /* Latin-safe slug for the PDF filename (Arabic section names fall back to their index). */
+      function sectionSlug(sec) {
+        var s = String(sec || "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+        if (!/[a-zA-Z]/.test(s)) s = "section-" + (SECTIONS.indexOf(sec) + 1);
+        return s || "section";
+      }
+      var html2pdfPromise = null;
+      function loadHtml2Pdf() {
+        if (window.html2pdf) return Promise.resolve(window.html2pdf);
+        if (html2pdfPromise) return html2pdfPromise;
+        html2pdfPromise = new Promise(function (resolve, reject) {
+          var s = document.createElement("script");
+          s.src = "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js";
+          s.onload = function () { resolve(window.html2pdf); };
+          s.onerror = function () { html2pdfPromise = null; reject(new Error("html2pdf-cdn")); };
+          document.head.appendChild(s);
+        });
+        return html2pdfPromise;
+      }
+      /* Whole-section daily absence as a REAL colored PDF file (not print), shared right away
+         via the Web Share API when file sharing is supported; otherwise downloaded normally.
+         Data = exactly what the open sheet shows: its students marked غايب in state.attMarks
+         (for admins that is the shared attendance view they already see). */
+      function exportSectionAbsencePdf() {
+        var sec = state.attSection, day = state.attDate;
+        var names = studentsOf(sec)
+          .filter(function (s) { return state.attMarks[s.name] === "غايب"; })
+          .map(function (s) { return s.name; })
+          .sort(function (x, y) { return x.localeCompare(y, "ar"); });
+        var btn = $("sectionPdfShare");
+        if (btn) btn.disabled = true;
+        toast("جاري تجهيز الـPDF…");
+        loadHtml2Pdf().then(function (html2pdf) {
+          var tpl = document.createElement("div");
+          tpl.id = "secPdfTpl";
+          tpl.setAttribute("dir", "rtl");
+          var rows = names.map(function (nm, i) {
+            return '<tr><td>' + (i + 1) + '</td><td>' + esc(nm) + '</td><td><span class="pr-badge a">غايب</span></td></tr>';
+          }).join("");
+          var bodyHtml = names.length
+            ? '<table class="pr-table lesson"><thead><tr><th style="width:44px">م</th><th>اسم الطالب</th><th style="width:100px">الحالة</th></tr></thead><tbody>' + rows + '</tbody></table>'
+            : '<p class="pr-none">لا يوجد غياب في هذا الفصل 🎉</p>';
+          tpl.innerHTML =
+            '<div class="pr-head lesson"><h1>ثانوية منارات المجد الأهلية</h1><h2>غياب الفصل — ' + esc(sec) + '</h2></div>' +
+            '<div class="pr-meta">' +
+            '<span class="pr-chip">📅 ' + esc(fmtDay(day)) + '</span>' +
+            '<span class="pr-chip">الشعبة: ' + esc(sec) + '</span>' +
+            (state.user ? '<span class="pr-chip">' + (state.user.role === "admin" ? "الإدارة" : "المعلم") + ': ' + esc(state.user.name) + '</span>' : "") +
+            '<span class="pr-chip a">إجمالي الغائبون: ' + names.length + '</span>' +
+            '</div>' + bodyHtml +
+            '<p class="pr-foot">تم إنشاء هذا الكشف من موقع حضور وغياب ثانوية منارات المجد الأهلية.</p>';
+          document.body.appendChild(tpl);
+          var fname = "absence-" + sectionSlug(sec) + "-" + day + ".pdf";
+          var cleanup = function () { if (tpl.parentNode) tpl.remove(); };
+          return html2pdf().set({
+            margin: 0,
+            filename: fname,
+            image: { type: "jpeg", quality: 0.98 },
+            html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
+            jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
+          }).from(tpl).outputPdf("blob").then(function (blob) {
+            cleanup();
+            var file = null;
+            try { file = new File([blob], fname, { type: "application/pdf" }); } catch (e) { file = null; }
+            if (file && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+              return navigator.share({ files: [file], title: "غياب " + sec }).catch(function (err) {
+                if (err && err.name === "AbortError") return; /* user cancelled the share sheet — not an error */
+                downloadBlob(blob, fname);
+              });
+            }
+            downloadBlob(blob, fname);
+            return null;
+          }, function (err) { cleanup(); throw err; });
+        }).catch(function () {
+          toast("تعذّر تجهيز الـPDF — تحقق من الاتصال وحاول مجددًا", true);
+        }).then(function () { if (btn) btn.disabled = false; });
       }
 
       /* ================= Teacher attendance (admin) ================= */
