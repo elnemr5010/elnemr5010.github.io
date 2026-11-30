@@ -801,7 +801,7 @@
             '<label class="btn btn-ghost btn-sm" for="ocrFile" id="ocrLabel" style="cursor:pointer;margin:0">📷 استيراد من صور (سكرين شوت)</label>' +
             '<input type="file" id="ocrFile" accept="image/*" multiple style="display:none">' +
             '<button type="button" class="btn btn-ghost btn-sm" id="voiceBtn">🎤 تحضير صوتي</button>') +
-          '<button type="button" class="btn btn-ghost btn-sm" id="exportPdf">📄 كشف PDF</button>' +
+          '<button type="button" class="btn btn-ghost btn-sm" id="exportPdf">📤 كشف PDF ومشاركة</button>' +
           '<button type="button" class="btn btn-ghost btn-sm" id="sectionPdfShare">📤 غياب الفصل PDF</button>' +
           (state.attPeriod ? '<button type="button" class="btn btn-ghost btn-sm" id="lessonPdf">📄 تصدير غياب الحصة PDF</button>' : '') +
           '<span class="muted small" id="attCount"></span></div>';
@@ -1382,38 +1382,31 @@
       }
 
       /* ================= Printable colored roster -> PDF ================= */
+      /* Section roster (كشف الحضور والغياب): real colored PDF via the canvas engine, shared
+         immediately like the absence reports — the old window.print() version rendered
+         blank inside the app (converted 2026-11-30 at the user's request). */
       function printRosterPdf() {
         var sec = state.attSection;
         var list = studentsOf(sec);
         if (!list.length) return;
         var p = 0, a = 0, n = 0;
-        var rows = list.map(function (s, i) {
+        var rows = list.map(function (s) {
           var st = state.attMarks[s.name];
-          var badge, cls;
-          if (st === "حاضر") { badge = "حاضر"; cls = "p"; p++; }
-          else if (st === "غايب") { badge = "غايب"; cls = "a"; a++; }
-          else { badge = "لم يُعلَّم"; cls = "n"; n++; }
-          return '<tr><td>' + (i + 1) + '</td><td>' + esc(s.name) + '</td><td><span class="pr-badge ' + cls + '">' + badge + '</span></td></tr>';
-        }).join("");
-        var who = state.user ? ((state.user.role === "teacher" ? "المعلم: " : "") + state.user.name) : "";
-        $("printArea").innerHTML =
-          '<div class="pr-head"><h1>ثانوية منارات المجد الأهلية</h1><h2>كشف حضور وغياب — ' + esc(sec) + '</h2></div>' +
-          '<div class="pr-meta">' +
-          '<span class="pr-chip">📅 ' + esc(fmtDay(state.attDate)) + '</span>' +
-          '<span class="pr-chip">' + esc(who) + '</span>' +
-          '<span class="pr-chip">إجمالي الطلاب: ' + list.length + '</span>' +
-          '<span class="pr-chip p">حاضر: ' + p + '</span>' +
-          '<span class="pr-chip a">غايب: ' + a + '</span>' +
-          (n ? '<span class="pr-chip">لم يُعلَّم: ' + n + '</span>' : "") +
-          '</div>' +
-          '<table class="pr-table"><thead><tr><th style="width:44px">م</th><th>اسم الطالب</th><th style="width:110px">الحالة</th></tr></thead><tbody>' + rows + '</tbody></table>' +
-          '<p class="pr-foot">تم إنشاء هذا الكشف من موقع حضور وغياب ثانوية منارات المجد الأهلية.</p>';
-        var oldTitle = document.title;
-        document.title = "كشف حضور وغياب - " + sec + " - " + state.attDate;
-        var restore = function () { document.title = oldTitle; window.removeEventListener("afterprint", restore); };
-        window.addEventListener("afterprint", restore);
-        window.print();
-        setTimeout(restore, 1500);
+          if (st === "حاضر") { p++; return { name: s.name, status: "حاضر" }; }
+          if (st === "غايب") { a++; return { name: s.name, status: "غايب" }; }
+          n++; return { name: s.name, status: "لم يُعلَّم" };
+        });
+        toast("جاري تجهيز الـPDF…");
+        var chips = [{ text: "📅 " + fmtDay(state.attDate) }];
+        if (state.user) chips.push({ text: (state.user.role === "teacher" ? "المعلم: " : "") + state.user.name });
+        chips.push({ text: "إجمالي الطلاب: " + list.length });
+        chips.push({ text: "حاضر: " + p, good: true });
+        chips.push({ text: "غايب: " + a, hot: true });
+        if (n) chips.push({ text: "لم يُعلَّم: " + n });
+        var fname = "حضور وغياب " + shortSection(sec) + ".pdf";
+        reportPdfBlob({ badge: "كشف حضور وغياب", title: "كشف حضور وغياب — " + sec, chips: chips, rows: rows, names: [], emptyText: "" })
+          .then(function (blob) { return sharePdfBlob(blob, fname, "كشف حضور وغياب — " + sec); })
+          .catch(function () { toast("تعذّر تجهيز الـPDF — حاول مجددًا", true); });
       }
 
       /* Save one scheduled lesson: write lesson_marks, then refresh this teacher's
@@ -1676,7 +1669,7 @@
           { text: "إجمالي الغائبون: " + totalAbsent, hot: true }
         ];
         reportPdfBlob({ badge: "كشف غياب", title: "غياب اليوم — " + state.user.name, chips: chips, rows: rows, names: [], emptyText: "لا يوجد غياب في هذا اليوم 🎉" })
-          .then(function (blob) { return sharePdfBlob(blob, "day-absence-" + day + ".pdf", "غياب اليوم — " + day); })
+          .then(function (blob) { return sharePdfBlob(blob, "غياب اليوم " + day + ".pdf", "غياب اليوم — " + day); })
           .catch(function () { toast("تعذّر تجهيز الـPDF — حاول مجددًا", true); });
       }
 
@@ -1689,7 +1682,7 @@
         if (o.teacher) chips.push({ text: "المعلم: " + o.teacher });
         chips.push({ text: "الشعبة: " + (o.section || "") });
         chips.push({ text: "إجمالي الغائبون: " + names.length, hot: true });
-        var fname = "lesson-absence-" + sectionSlug(o.section || "") + "-" + o.day + "-p" + o.period + ".pdf";
+        var fname = "غياب " + shortSection(o.section || "") + " حصة " + o.period + ".pdf";
         reportPdfBlob({ badge: "كشف غياب", title: "غياب حصة — " + (o.section || ""), chips: chips, names: names, emptyText: "لا يوجد غياب في هذه الحصة 🎉" })
           .then(function (blob) { return sharePdfBlob(blob, fname, "غياب حصة " + o.period + " — " + (o.section || "")); })
           .catch(function () { toast("تعذّر تجهيز الـPDF — حاول مجددًا", true); });
@@ -1717,6 +1710,12 @@
         if (!/[a-zA-Z]/.test(s)) s = "section-" + (SECTIONS.indexOf(sec) + 1);
         return s || "section";
       }
+      /* Short Arabic section label for PDF file names (user request 2026-11-30: the shared
+         file must read e.g. «غياب أول ثانوي شعبة 1»): «الأول الثانوي شعبة 1» → «أول ثانوي شعبة 1». */
+      function shortSection(sec) {
+        return String(sec || "").replace("الأول", "أول").replace("الثاني", "ثاني").replace("الثالث", "ثالث");
+      }
+      function absenceFileName(sec) { return "غياب " + shortSection(sec) + ".pdf"; }
       /* ===== Report PDF engine: hand-drawn on a canvas, wrapped in a minimal PDF =====
          No external libraries and no DOM snapshotting. window.print() renders blank in the
          app WebView, and html2canvas ALSO rendered the report blank on the user's phone
@@ -1822,9 +1821,9 @@
           rep.chips.forEach(function (chip) {
             var tw = ctx.measureText(chip.text).width + 42;
             if (cx - tw < M) { cx = W - M; y += 58; }
-            ctx.fillStyle = chip.hot ? "#fdecec" : "#eef1f5";
+            ctx.fillStyle = chip.hot ? "#fdecec" : (chip.good ? "#e5f4ea" : "#eef1f5");
             rr(ctx, cx - tw, y - 25, tw, 50, 25); ctx.fill();
-            ctx.fillStyle = chip.hot ? "#b3261e" : "#33404f";
+            ctx.fillStyle = chip.hot ? "#b3261e" : (chip.good ? "#1d7a3a" : "#33404f");
             ctx.textAlign = "center"; ctx.fillText(chip.text, cx - tw / 2, y + 2);
             ctx.textAlign = "right";
             cx -= tw + 14;
@@ -1866,11 +1865,14 @@
             ctx.textAlign = "right";
             ctx.fillText(nm, W - M - colNum - 24, gy + rowH / 2 + 1);
             if (hasSec) { ctx.textAlign = "center"; ctx.fillText(it.section || "", M + colSt + colSec / 2, gy + rowH / 2 + 1); ctx.textAlign = "right"; }
+            var stTxt = it.status || "غايب";
             ctx.font = "700 24px Cairo, sans-serif";
-            var pw = ctx.measureText("غايب").width + 38;
-            ctx.fillStyle = "#f6d5d3"; rr(ctx, M + (colSt - pw) / 2, gy + 9, pw, rowH - 18, 17); ctx.fill();
-            ctx.fillStyle = "#b3261e"; ctx.textAlign = "center";
-            ctx.fillText("غايب", M + colSt / 2, gy + rowH / 2 + 1);
+            var pw = ctx.measureText(stTxt).width + 38;
+            ctx.fillStyle = stTxt === "حاضر" ? "#cdeeda" : (stTxt === "غايب" ? "#f6d5d3" : "#e5e8ec");
+            rr(ctx, M + (colSt - pw) / 2, gy + 9, pw, rowH - 18, 17); ctx.fill();
+            ctx.fillStyle = stTxt === "حاضر" ? "#1d7a3a" : (stTxt === "غايب" ? "#b3261e" : "#5b6672");
+            ctx.textAlign = "center";
+            ctx.fillText(stTxt, M + colSt / 2, gy + rowH / 2 + 1);
             ctx.textAlign = "right"; ctx.font = "400 27px Cairo, sans-serif";
           });
         }
@@ -1905,7 +1907,7 @@
         var chips = [{ text: "📅 " + fmtDay(day) }, { text: "الشعبة: " + sec }];
         if (state.user) chips.push({ text: (state.user.role === "admin" ? "الإدارة" : "المعلم") + ": " + state.user.name });
         chips.push({ text: "إجمالي الغائبون: " + names.length, hot: true });
-        var fname = "absence-" + sectionSlug(sec) + "-" + day + ".pdf";
+        var fname = absenceFileName(sec);
         reportPdfBlob({ badge: "كشف غياب", title: "غياب الفصل — " + sec, chips: chips, names: names, emptyText: "لا يوجد غياب في هذا الفصل 🎉" })
           .then(function (blob) { return sharePdfBlob(blob, fname, "غياب " + sec); })
           .catch(function () { toast("تعذّر تجهيز الـPDF — حاول مجددًا", true); })
