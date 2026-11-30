@@ -1687,9 +1687,63 @@
         setTimeout(restore, 1500);
       }
 
-      /* ================= Colored per-lesson absence PDF (print view) ================= */
+      /* ================= Colored per-lesson absence PDF (real file, shared immediately) ================= */
+      /* Same html2pdf blob flow as the section absence PDF: window.print() renders a BLANK
+         page inside the Android app WebView, so the lesson report is built as a real PDF
+         file and shared/downloaded instead. Falls back to the print view only if the
+         html2pdf CDN cannot load. */
       function printLessonAbsence(o) {
         var names = (o.names || []).slice().sort(function (x, y) { return x.localeCompare(y, "ar"); });
+        toast("جاري تجهيز الـPDF…");
+        loadHtml2Pdf().then(function (html2pdf) {
+          var tpl = document.createElement("div");
+          tpl.id = "secPdfTpl";
+          tpl.setAttribute("dir", "rtl");
+          var rows = names.map(function (nm, i) {
+            return '<tr><td>' + (i + 1) + '</td><td>' + esc(nm) + '</td><td><span class="pr-badge a">غايب</span></td></tr>';
+          }).join("");
+          var bodyHtml = names.length
+            ? '<table class="pr-table lesson"><thead><tr><th style="width:44px">م</th><th>اسم الطالب</th><th style="width:100px">الحالة</th></tr></thead><tbody>' + rows + '</tbody></table>'
+            : '<p class="pr-none">لا يوجد غياب في هذه الحصة 🎉</p>';
+          tpl.innerHTML =
+            '<div class="pr-head lesson"><h1>ثانوية منارات المجد الأهلية</h1><h2>غياب حصة — ' + esc(o.section || "") + '</h2></div>' +
+            '<div class="pr-meta">' +
+            '<span class="pr-chip">📅 ' + esc(fmtDay(o.day)) + '</span>' +
+            '<span class="pr-chip">الحصة: ' + esc(String(o.period)) + '</span>' +
+            (o.subject ? '<span class="pr-chip">المادة: ' + esc(o.subject) + '</span>' : "") +
+            (o.teacher ? '<span class="pr-chip">المعلم: ' + esc(o.teacher) + '</span>' : "") +
+            '<span class="pr-chip">الشعبة: ' + esc(o.section || "") + '</span>' +
+            '<span class="pr-chip a">إجمالي الغائبون: ' + names.length + '</span>' +
+            '</div>' + bodyHtml +
+            '<p class="pr-foot">تم إنشاء هذا الكشف من موقع حضور وغياب ثانوية منارات المجد الأهلية.</p>';
+          document.body.appendChild(tpl);
+          var fname = "lesson-absence-" + sectionSlug(o.section || "") + "-" + o.day + "-p" + o.period + ".pdf";
+          var cleanup = function () { if (tpl.parentNode) tpl.remove(); };
+          return html2pdf().set({
+            margin: 0,
+            filename: fname,
+            image: { type: "jpeg", quality: 0.98 },
+            html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
+            jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
+          }).from(tpl).outputPdf("blob").then(function (blob) {
+            cleanup();
+            var file = null;
+            try { file = new File([blob], fname, { type: "application/pdf" }); } catch (e) { file = null; }
+            if (file && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+              return navigator.share({ files: [file], title: "غياب حصة " + o.period + " — " + (o.section || "") }).catch(function (err) {
+                if (err && err.name === "AbortError") return; /* user cancelled the share sheet — not an error */
+                downloadBlob(blob, fname);
+              });
+            }
+            downloadBlob(blob, fname);
+            return null;
+          }, function (err) { cleanup(); throw err; });
+        }).catch(function () {
+          printLessonAbsencePrint(o, names);
+        });
+      }
+      /* Legacy print-view fallback (desktop browsers only; blank inside the app WebView). */
+      function printLessonAbsencePrint(o, names) {
         var rows = names.map(function (nm, i) {
           return '<tr><td>' + (i + 1) + '</td><td>' + esc(nm) + '</td><td><span class="pr-badge a">غايب</span></td></tr>';
         }).join("");
