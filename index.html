@@ -316,10 +316,6 @@
       .pr-none { text-align: center; font-size: 1.05rem; font-weight: 800; color: #166534; padding: 1.2rem 0 .4rem; }
 
       /* ===== Standalone shareable section-absence PDF (html2pdf, off-screen template) ===== */
-      /* Report template for html2pdf: MUST stay at the viewport origin (behind the app via
-         z-index:-1). Templates pushed far off-screen (negative left) render as BLANK pages
-         in phone browsers/WebViews — that was the "empty PDF" bug reported 2026-11-30. */
-      #secPdfTpl { position: fixed; top: 0; left: 0; width: 794px; background: #fff; color: #111; padding: 26px 28px; z-index: -1; font-family: "Cairo", sans-serif; }
     </style>
   </head>
   <body>
@@ -1691,54 +1687,20 @@
       }
 
       /* ================= Colored per-lesson absence PDF (real file, shared immediately) ================= */
-      /* Same html2pdf blob flow as the section absence PDF: window.print() renders a BLANK
-         page inside the Android app WebView, so the lesson report is built as a real PDF
-         file and shared/downloaded instead. On failure it toasts an error (the old print
-         fallback silently reproduced the blank-page bug, so it was removed). */
       function printLessonAbsence(o) {
         var names = (o.names || []).slice().sort(function (x, y) { return x.localeCompare(y, "ar"); });
         toast("جاري تجهيز الـPDF…");
-        loadHtml2Pdf().then(function (html2pdf) {
-          var tpl = document.createElement("div");
-          tpl.id = "secPdfTpl";
-          tpl.setAttribute("dir", "rtl");
-          var rows = names.map(function (nm, i) {
-            return '<tr><td>' + (i + 1) + '</td><td>' + esc(nm) + '</td><td><span class="pr-badge a">غايب</span></td></tr>';
-          }).join("");
-          var bodyHtml = names.length
-            ? '<table class="pr-table lesson"><thead><tr><th style="width:44px">م</th><th>اسم الطالب</th><th style="width:100px">الحالة</th></tr></thead><tbody>' + rows + '</tbody></table>'
-            : '<p class="pr-none">لا يوجد غياب في هذه الحصة 🎉</p>';
-          tpl.innerHTML =
-            '<div class="pr-head lesson"><h1>ثانوية منارات المجد الأهلية</h1><h2>غياب حصة — ' + esc(o.section || "") + '</h2></div>' +
-            '<div class="pr-meta">' +
-            '<span class="pr-chip">📅 ' + esc(fmtDay(o.day)) + '</span>' +
-            '<span class="pr-chip">الحصة: ' + esc(String(o.period)) + '</span>' +
-            (o.subject ? '<span class="pr-chip">المادة: ' + esc(o.subject) + '</span>' : "") +
-            (o.teacher ? '<span class="pr-chip">المعلم: ' + esc(o.teacher) + '</span>' : "") +
-            '<span class="pr-chip">الشعبة: ' + esc(o.section || "") + '</span>' +
-            '<span class="pr-chip a">إجمالي الغائبون: ' + names.length + '</span>' +
-            '</div>' + bodyHtml +
-            '<p class="pr-foot">تم إنشاء هذا الكشف من موقع حضور وغياب ثانوية منارات المجد الأهلية.</p>';
-          document.body.appendChild(tpl);
-          var fname = "lesson-absence-" + sectionSlug(o.section || "") + "-" + o.day + "-p" + o.period + ".pdf";
-          var cleanup = function () { if (tpl.parentNode) tpl.remove(); };
-          return renderTplToBlob(html2pdf, tpl, fname).then(function (blob) {
-            cleanup();
-            var file = null;
-            try { file = new File([blob], fname, { type: "application/pdf" }); } catch (e) { file = null; }
-            if (file && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
-              return navigator.share({ files: [file], title: "غياب حصة " + o.period + " — " + (o.section || "") }).catch(function (err) {
-                if (err && err.name === "AbortError") return; /* user cancelled the share sheet — not an error */
-                downloadBlob(blob, fname);
-              });
-            }
-            downloadBlob(blob, fname);
-            return null;
-          }, function (err) { cleanup(); throw err; });
-        }).catch(function () {
-          toast("تعذّر تجهيز الـPDF — تحقق من الاتصال وحاول مجددًا", true);
-        });
+        var chips = [{ text: "📅 " + fmtDay(o.day) }, { text: "الحصة: " + o.period }];
+        if (o.subject) chips.push({ text: "المادة: " + o.subject });
+        if (o.teacher) chips.push({ text: "المعلم: " + o.teacher });
+        chips.push({ text: "الشعبة: " + (o.section || "") });
+        chips.push({ text: "إجمالي الغائبون: " + names.length, hot: true });
+        var fname = "lesson-absence-" + sectionSlug(o.section || "") + "-" + o.day + "-p" + o.period + ".pdf";
+        reportPdfBlob({ badge: "كشف غياب", title: "غياب حصة — " + (o.section || ""), chips: chips, names: names, emptyText: "لا يوجد غياب في هذه الحصة 🎉" })
+          .then(function (blob) { return sharePdfBlob(blob, fname, "غياب حصة " + o.period + " — " + (o.section || "")); })
+          .catch(function () { toast("تعذّر تجهيز الـPDF — حاول مجددًا", true); });
       }
+
       /* From the per-lesson marking sheet: export this lesson's currently-marked absentees. */
       function exportCurrentLessonPdf() {
         if (!state.attPeriod) return;
@@ -1761,35 +1723,172 @@
         if (!/[a-zA-Z]/.test(s)) s = "section-" + (SECTIONS.indexOf(sec) + 1);
         return s || "section";
       }
-      var html2pdfPromise = null;
-      function loadHtml2Pdf() {
-        if (window.html2pdf) return Promise.resolve(window.html2pdf);
-        if (html2pdfPromise) return html2pdfPromise;
-        html2pdfPromise = new Promise(function (resolve, reject) {
-          var s = document.createElement("script");
-          s.src = "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js";
-          s.onload = function () { resolve(window.html2pdf); };
-          s.onerror = function () { html2pdfPromise = null; reject(new Error("html2pdf-cdn")); };
-          document.head.appendChild(s);
-        });
-        return html2pdfPromise;
+      /* ===== Report PDF engine: hand-drawn on a canvas, wrapped in a minimal PDF =====
+         No external libraries and no DOM snapshotting. window.print() renders blank in the
+         app WebView, and html2canvas ALSO rendered the report blank on the user's phone
+         (reports 2026-11-30, twice) — so the report is drawn directly with the Canvas 2D
+         API (the browser shapes Arabic text itself) and the canvas JPEG is embedded in a
+         hand-built PDF. The blob is then shared/downloaded like any other export file. */
+      function sharePdfBlob(blob, fname, title) {
+        var file = null;
+        try { file = new File([blob], fname, { type: "application/pdf" }); } catch (e) { file = null; }
+        if (file && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+          return navigator.share({ files: [file], title: title }).catch(function (err) {
+            if (err && err.name === "AbortError") return; /* user cancelled the share sheet — not an error */
+            downloadBlob(blob, fname);
+          });
+        }
+        downloadBlob(blob, fname);
+        return Promise.resolve();
       }
-      /* Render a report template element to a PDF blob. Awaits webfonts and one paint
-         frame first so html2canvas snapshots laid-out, fully-painted content. */
-      function renderTplToBlob(html2pdf, tpl, fname) {
+      function rr(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+      function canvasJpeg(canvas) {
+        return new Promise(function (resolve, reject) {
+          var done = function (b) { b ? resolve({ blob: b, width: canvas.width, height: canvas.height }) : reject(new Error("jpeg")); };
+          if (canvas.toBlob) { canvas.toBlob(done, "image/jpeg", 0.92); return; }
+          try {
+            var bin = atob(canvas.toDataURL("image/jpeg", 0.92).split(",")[1]);
+            var arr = new Uint8Array(bin.length);
+            for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+            done(new Blob([arr], { type: "image/jpeg" }));
+          } catch (e) { reject(e); }
+        });
+      }
+      /* Minimal multi-page PDF whose pages are full-bleed JPEG images (A4 portrait). */
+      function imagesPdfBlob(images) {
+        var PW = 595.28, PH = 841.89;
+        var enc = new TextEncoder();
+        var parts = [], offsets = [], len = 0, nObj = 0;
+        var push = function (data) {
+          var u = typeof data === "string" ? enc.encode(data) : data;
+          parts.push(u); len += u.length;
+        };
+        var beginObj = function () { nObj++; offsets[nObj] = len; push(nObj + " 0 obj\n"); };
+        var kids = images.map(function (_, i) { return (3 + i * 3) + " 0 R"; }).join(" ");
+        return Promise.all(images.map(function (im) { return im.blob.arrayBuffer(); })).then(function (bufs) {
+          push("%PDF-1.4\n");
+          beginObj(); push("<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+          beginObj(); push("<< /Type /Pages /Kids [" + kids + "] /Count " + images.length + " >>\nendobj\n");
+          images.forEach(function (im, i) {
+            var pageObj = 3 + i * 3, contObj = pageObj + 1, imgObj = pageObj + 2;
+            var content = "q\n" + PW + " 0 0 " + PH + " 0 0 cm\n/Im" + i + " Do\nQ\n";
+            beginObj(); push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + PW + " " + PH + "] /Resources << /XObject << /Im" + i + " " + imgObj + " 0 R >> >> /Contents " + contObj + " 0 R >>\nendobj\n");
+            beginObj(); push("<< /Length " + enc.encode(content).length + " >>\nstream\n" + content + "endstream\nendobj\n");
+            beginObj(); push("<< /Type /XObject /Subtype /Image /Width " + im.width + " /Height " + im.height + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + bufs[i].byteLength + " >>\nstream\n");
+            push(new Uint8Array(bufs[i]));
+            push("\nendstream\nendobj\n");
+          });
+          var xref = len;
+          var out = "xref\n0 " + (nObj + 1) + "\n0000000000 65535 f \n";
+          for (var k = 1; k <= nObj; k++) out += ("0000000000" + offsets[k]).slice(-10) + " 00000 n \n";
+          push(out + "trailer\n<< /Size " + (nObj + 1) + " /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF");
+          return new Blob(parts, { type: "application/pdf" });
+        });
+      }
+      /* Draw one report page. rep = { badge, title, chips:[{text,hot}], names, emptyText } */
+      function drawReportPage(rep, pageIdx, perPage, totalPages) {
+        var W = 1190, H = 1684, M = 64;
+        var canvas = document.createElement("canvas");
+        canvas.width = W; canvas.height = H;
+        var ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
+        ctx.direction = "rtl";
+        ctx.textBaseline = "middle";
+        /* header band */
+        ctx.fillStyle = "#16283f"; ctx.fillRect(0, 0, W, 118);
+        ctx.fillStyle = "#c9a45c"; ctx.fillRect(0, 118, W, 6);
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#ffffff"; ctx.font = "700 40px Cairo, sans-serif";
+        ctx.fillText("ثانوية منارات المجد الأهلية", W - M, 46);
+        ctx.fillStyle = "#c9a45c"; ctx.font = "400 24px Cairo, sans-serif";
+        ctx.fillText("نظام الحضور والغياب", W - M, 90);
+        ctx.font = "700 26px Cairo, sans-serif";
+        var bw = ctx.measureText(rep.badge).width + 46;
+        ctx.fillStyle = "#c9a45c"; rr(ctx, M, 32, bw, 54, 27); ctx.fill();
+        ctx.fillStyle = "#16283f"; ctx.textAlign = "center";
+        ctx.fillText(rep.badge, M + bw / 2, 60);
+        ctx.textAlign = "right";
+        var y = 182;
+        if (pageIdx === 0) {
+          ctx.fillStyle = "#16283f"; ctx.font = "700 38px Cairo, sans-serif";
+          ctx.fillText(rep.title, W - M, y);
+          ctx.fillStyle = "#c9a45c"; ctx.fillRect(W - M - 250, y + 30, 250, 5);
+          y += 78;
+          /* meta chips, right-to-left, wrapping */
+          ctx.font = "400 25px Cairo, sans-serif";
+          var cx = W - M;
+          rep.chips.forEach(function (chip) {
+            var tw = ctx.measureText(chip.text).width + 42;
+            if (cx - tw < M) { cx = W - M; y += 58; }
+            ctx.fillStyle = chip.hot ? "#fdecec" : "#eef1f5";
+            rr(ctx, cx - tw, y - 25, tw, 50, 25); ctx.fill();
+            ctx.fillStyle = chip.hot ? "#b3261e" : "#33404f";
+            ctx.textAlign = "center"; ctx.fillText(chip.text, cx - tw / 2, y + 2);
+            ctx.textAlign = "right";
+            cx -= tw + 14;
+          });
+          y += 62;
+        } else {
+          ctx.fillStyle = "#16283f"; ctx.font = "700 30px Cairo, sans-serif";
+          ctx.fillText(rep.title + " — تابع", W - M, y);
+          y += 58;
+        }
+        var slice = rep.names.slice(pageIdx * perPage, (pageIdx + 1) * perPage);
+        if (!slice.length) {
+          ctx.fillStyle = "#1d7a3a"; ctx.font = "700 34px Cairo, sans-serif"; ctx.textAlign = "center";
+          ctx.fillText(rep.emptyText, W / 2, y + 70);
+          ctx.textAlign = "right";
+        } else {
+          var rowH = 52, colNum = 76, colSt = 170;
+          ctx.fillStyle = "#16283f"; rr(ctx, M, y, W - 2 * M, rowH, 10); ctx.fill();
+          ctx.fillStyle = "#ffffff"; ctx.font = "700 26px Cairo, sans-serif"; ctx.textAlign = "center";
+          ctx.fillText("م", W - M - colNum / 2, y + rowH / 2 + 1);
+          ctx.fillText("الحالة", M + colSt / 2, y + rowH / 2 + 1);
+          ctx.textAlign = "right";
+          ctx.fillText("اسم الطالب", W - M - colNum - 24, y + rowH / 2 + 1);
+          y += rowH;
+          ctx.font = "400 27px Cairo, sans-serif";
+          slice.forEach(function (nm, i) {
+            var gy = y + i * rowH;
+            ctx.fillStyle = i % 2 ? "#f2f5f8" : "#ffffff";
+            ctx.fillRect(M, gy, W - 2 * M, rowH);
+            ctx.strokeStyle = "#dde3ea"; ctx.lineWidth = 1;
+            ctx.strokeRect(M + 0.5, gy + 0.5, W - 2 * M - 1, rowH - 1);
+            ctx.fillStyle = "#222222"; ctx.textAlign = "center";
+            ctx.fillText(String(pageIdx * perPage + i + 1), W - M - colNum / 2, gy + rowH / 2 + 1);
+            ctx.textAlign = "right";
+            ctx.fillText(nm, W - M - colNum - 24, gy + rowH / 2 + 1);
+            ctx.font = "700 24px Cairo, sans-serif";
+            var pw = ctx.measureText("غايب").width + 38;
+            ctx.fillStyle = "#f6d5d3"; rr(ctx, M + (colSt - pw) / 2, gy + 9, pw, rowH - 18, 17); ctx.fill();
+            ctx.fillStyle = "#b3261e"; ctx.textAlign = "center";
+            ctx.fillText("غايب", M + colSt / 2, gy + rowH / 2 + 1);
+            ctx.textAlign = "right"; ctx.font = "400 27px Cairo, sans-serif";
+          });
+        }
+        ctx.fillStyle = "#8a94a0"; ctx.font = "400 22px Cairo, sans-serif"; ctx.textAlign = "center";
+        ctx.fillText("تم إنشاء هذا الكشف من موقع حضور وغياب ثانوية منارات المجد الأهلية" + (totalPages > 1 ? " — صفحة " + (pageIdx + 1) + " من " + totalPages : ""), W / 2, H - 46);
+        return canvas;
+      }
+      function reportPdfBlob(rep) {
+        var perPage = 24;
+        var totalPages = Math.max(1, Math.ceil(rep.names.length / perPage));
         var fontsReady = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
         return fontsReady.then(function () {
-          return new Promise(function (res) { requestAnimationFrame(function () { setTimeout(res, 80); }); });
-        }).then(function () {
-          return html2pdf().set({
-            margin: 0,
-            filename: fname,
-            image: { type: "jpeg", quality: 0.98 },
-            html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
-            jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
-          }).from(tpl).outputPdf("blob");
-        });
+          var jobs = [];
+          for (var p = 0; p < totalPages; p++) jobs.push(canvasJpeg(drawReportPage(rep, p, perPage, totalPages)));
+          return Promise.all(jobs);
+        }).then(function (imgs) { return imagesPdfBlob(imgs); });
       }
+
       /* Whole-section daily absence as a REAL colored PDF file (not print), shared right away
          via the Web Share API when file sharing is supported; otherwise downloaded normally.
          Data = exactly what the open sheet shows: its students marked غايب in state.attMarks
@@ -1803,44 +1902,14 @@
         var btn = $("sectionPdfShare");
         if (btn) btn.disabled = true;
         toast("جاري تجهيز الـPDF…");
-        loadHtml2Pdf().then(function (html2pdf) {
-          var tpl = document.createElement("div");
-          tpl.id = "secPdfTpl";
-          tpl.setAttribute("dir", "rtl");
-          var rows = names.map(function (nm, i) {
-            return '<tr><td>' + (i + 1) + '</td><td>' + esc(nm) + '</td><td><span class="pr-badge a">غايب</span></td></tr>';
-          }).join("");
-          var bodyHtml = names.length
-            ? '<table class="pr-table lesson"><thead><tr><th style="width:44px">م</th><th>اسم الطالب</th><th style="width:100px">الحالة</th></tr></thead><tbody>' + rows + '</tbody></table>'
-            : '<p class="pr-none">لا يوجد غياب في هذا الفصل 🎉</p>';
-          tpl.innerHTML =
-            '<div class="pr-head lesson"><h1>ثانوية منارات المجد الأهلية</h1><h2>غياب الفصل — ' + esc(sec) + '</h2></div>' +
-            '<div class="pr-meta">' +
-            '<span class="pr-chip">📅 ' + esc(fmtDay(day)) + '</span>' +
-            '<span class="pr-chip">الشعبة: ' + esc(sec) + '</span>' +
-            (state.user ? '<span class="pr-chip">' + (state.user.role === "admin" ? "الإدارة" : "المعلم") + ': ' + esc(state.user.name) + '</span>' : "") +
-            '<span class="pr-chip a">إجمالي الغائبون: ' + names.length + '</span>' +
-            '</div>' + bodyHtml +
-            '<p class="pr-foot">تم إنشاء هذا الكشف من موقع حضور وغياب ثانوية منارات المجد الأهلية.</p>';
-          document.body.appendChild(tpl);
-          var fname = "absence-" + sectionSlug(sec) + "-" + day + ".pdf";
-          var cleanup = function () { if (tpl.parentNode) tpl.remove(); };
-          return renderTplToBlob(html2pdf, tpl, fname).then(function (blob) {
-            cleanup();
-            var file = null;
-            try { file = new File([blob], fname, { type: "application/pdf" }); } catch (e) { file = null; }
-            if (file && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
-              return navigator.share({ files: [file], title: "غياب " + sec }).catch(function (err) {
-                if (err && err.name === "AbortError") return; /* user cancelled the share sheet — not an error */
-                downloadBlob(blob, fname);
-              });
-            }
-            downloadBlob(blob, fname);
-            return null;
-          }, function (err) { cleanup(); throw err; });
-        }).catch(function () {
-          toast("تعذّر تجهيز الـPDF — تحقق من الاتصال وحاول مجددًا", true);
-        }).then(function () { if (btn) btn.disabled = false; });
+        var chips = [{ text: "📅 " + fmtDay(day) }, { text: "الشعبة: " + sec }];
+        if (state.user) chips.push({ text: (state.user.role === "admin" ? "الإدارة" : "المعلم") + ": " + state.user.name });
+        chips.push({ text: "إجمالي الغائبون: " + names.length, hot: true });
+        var fname = "absence-" + sectionSlug(sec) + "-" + day + ".pdf";
+        reportPdfBlob({ badge: "كشف غياب", title: "غياب الفصل — " + sec, chips: chips, names: names, emptyText: "لا يوجد غياب في هذا الفصل 🎉" })
+          .then(function (blob) { return sharePdfBlob(blob, fname, "غياب " + sec); })
+          .catch(function () { toast("تعذّر تجهيز الـPDF — حاول مجددًا", true); })
+          .then(function () { if (btn) btn.disabled = false; });
       }
 
       /* ================= Teacher attendance (admin) ================= */
