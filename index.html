@@ -1591,7 +1591,7 @@
           '<span class="pr-chip">فصول سجّلتها: ' + groups.length + '</span>';
         if (totalAbsent) {
           html += '<button type="button" class="btn btn-green btn-sm" id="dayAbsExcel">⬇ تصدير Excel</button>' +
-            '<button type="button" class="btn btn-ghost btn-sm" id="dayAbsPdf">📄 تصدير PDF</button>';
+            '<button type="button" class="btn btn-ghost btn-sm" id="dayAbsPdf">📤 تصدير PDF ومشاركة</button>';
         }
         html += '</div>';
         if (!totalAbsent) html += '<p class="muted">مفيش غياب عندك في اليوم ده 🎉</p>';
@@ -1658,32 +1658,26 @@
         downloadBlob(blob, "غياب-اليوم-" + day + ".xlsx");
         toast("تم تنزيل ملف غياب اليوم (Excel)");
       }
+      /* «غياب اليوم» combined PDF: same canvas engine + immediate share as the lesson and
+         section reports (the old window.print() version rendered blank inside the app). */
       function exportDayAbsPdf() {
         var groups = state.dayAbsGroupsCache || [];
         var day = state.dayAbsDate;
         var totalAbsent = groups.reduce(function (n, g) { return n + g.absent.length; }, 0);
-        var rows = "", idx = 0;
+        var rows = [];
         groups.forEach(function (g) {
-          g.absent.forEach(function (nm) {
-            idx++;
-            rows += '<tr><td>' + idx + '</td><td>' + esc(nm) + '</td><td>' + esc(g.section) + '</td><td><span class="pr-badge a">غايب</span></td></tr>';
-          });
+          g.absent.forEach(function (nm) { rows.push({ name: nm, section: g.section }); });
         });
-        $("printArea").innerHTML =
-          '<div class="pr-head"><h1>ثانوية منارات المجد الأهلية</h1><h2>كشف غياب اليوم — المعلم: ' + esc(state.user.name) + '</h2></div>' +
-          '<div class="pr-meta">' +
-          '<span class="pr-chip">📅 ' + esc(fmtDay(day)) + '</span>' +
-          '<span class="pr-chip a">إجمالي الغائبون: ' + totalAbsent + '</span>' +
-          '<span class="pr-chip">فصول سجّلها: ' + groups.length + '</span>' +
-          '</div>' +
-          '<table class="pr-table"><thead><tr><th style="width:44px">م</th><th>اسم الطالب</th><th>الشعبة</th><th style="width:100px">الحالة</th></tr></thead><tbody>' + rows + '</tbody></table>' +
-          '<p class="pr-foot">تم إنشاء هذا الكشف من موقع حضور وغياب ثانوية منارات المجد الأهلية.</p>';
-        var oldTitle = document.title;
-        document.title = "غياب اليوم - " + day;
-        var restore = function () { document.title = oldTitle; window.removeEventListener("afterprint", restore); };
-        window.addEventListener("afterprint", restore);
-        window.print();
-        setTimeout(restore, 1500);
+        toast("جاري تجهيز الـPDF…");
+        var chips = [
+          { text: "📅 " + fmtDay(day) },
+          { text: "المعلم: " + state.user.name },
+          { text: "فصول سجّلها: " + groups.length },
+          { text: "إجمالي الغائبون: " + totalAbsent, hot: true }
+        ];
+        reportPdfBlob({ badge: "كشف غياب", title: "غياب اليوم — " + state.user.name, chips: chips, rows: rows, names: [], emptyText: "لا يوجد غياب في هذا اليوم 🎉" })
+          .then(function (blob) { return sharePdfBlob(blob, "day-absence-" + day + ".pdf", "غياب اليوم — " + day); })
+          .catch(function () { toast("تعذّر تجهيز الـPDF — حاول مجددًا", true); });
       }
 
       /* ================= Colored per-lesson absence PDF (real file, shared immediately) ================= */
@@ -1841,7 +1835,10 @@
           ctx.fillText(rep.title + " — تابع", W - M, y);
           y += 58;
         }
-        var slice = rep.names.slice(pageIdx * perPage, (pageIdx + 1) * perPage);
+        var items = rep.rows || rep.names.map(function (n) { return { name: n }; });
+        var hasSec = !!rep.rows;
+        var colSec = hasSec ? 250 : 0;
+        var slice = items.slice(pageIdx * perPage, (pageIdx + 1) * perPage);
         if (!slice.length) {
           ctx.fillStyle = "#1d7a3a"; ctx.font = "700 34px Cairo, sans-serif"; ctx.textAlign = "center";
           ctx.fillText(rep.emptyText, W / 2, y + 70);
@@ -1854,9 +1851,11 @@
           ctx.fillText("الحالة", M + colSt / 2, y + rowH / 2 + 1);
           ctx.textAlign = "right";
           ctx.fillText("اسم الطالب", W - M - colNum - 24, y + rowH / 2 + 1);
+          if (hasSec) { ctx.textAlign = "center"; ctx.fillText("الشعبة", M + colSt + colSec / 2, y + rowH / 2 + 1); ctx.textAlign = "right"; }
           y += rowH;
           ctx.font = "400 27px Cairo, sans-serif";
-          slice.forEach(function (nm, i) {
+          slice.forEach(function (it, i) {
+            var nm = it.name;
             var gy = y + i * rowH;
             ctx.fillStyle = i % 2 ? "#f2f5f8" : "#ffffff";
             ctx.fillRect(M, gy, W - 2 * M, rowH);
@@ -1866,6 +1865,7 @@
             ctx.fillText(String(pageIdx * perPage + i + 1), W - M - colNum / 2, gy + rowH / 2 + 1);
             ctx.textAlign = "right";
             ctx.fillText(nm, W - M - colNum - 24, gy + rowH / 2 + 1);
+            if (hasSec) { ctx.textAlign = "center"; ctx.fillText(it.section || "", M + colSt + colSec / 2, gy + rowH / 2 + 1); ctx.textAlign = "right"; }
             ctx.font = "700 24px Cairo, sans-serif";
             var pw = ctx.measureText("غايب").width + 38;
             ctx.fillStyle = "#f6d5d3"; rr(ctx, M + (colSt - pw) / 2, gy + 9, pw, rowH - 18, 17); ctx.fill();
@@ -1880,7 +1880,7 @@
       }
       function reportPdfBlob(rep) {
         var perPage = 24;
-        var totalPages = Math.max(1, Math.ceil(rep.names.length / perPage));
+        var totalPages = Math.max(1, Math.ceil((rep.rows || rep.names).length / perPage));
         var fontsReady = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
         return fontsReady.then(function () {
           var jobs = [];
