@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 1 ديسمبر 2026 — تذكّر تسجيل الدخول</div></footer>
+        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 1 ديسمبر 2026 — تذكّر الدخول + عزل تحضير المعلمين</div></footer>
       </div>
     </div>
 
@@ -1324,24 +1324,41 @@
         });
         return c;
       }
-      /* Save a full day sheet for one section (shared record + this teacher's own sheet),
-         same writes the single-section save does, without touching the open sheet's UI. */
+      /* Rebuild the shared day record (attendance) for one section from ALL teachers'
+         own sheets (subject_marks): a student is غايب in the shared record if ANY
+         teacher marked him غايب that day. Every save path ends with this rebuild, so
+         one teacher's save can never erase another teacher's marks. (2026-12-01) */
+      function refreshSharedDay(day, sec) {
+        return api("subject_marks?select=student_name,status&day=eq." + day + "&section=eq." + encodeURIComponent(sec) + "&limit=2000").then(function (all) {
+          var agg = {};
+          (all || []).forEach(function (r) {
+            if (!agg[r.student_name]) agg[r.student_name] = r.status;
+            else if (r.status === "غايب") agg[r.student_name] = "غايب";
+          });
+          var arows = Object.keys(agg).map(function (n) {
+            return { day: day, kind: "student", person_name: n, section: sec, status: agg[n] };
+          });
+          if (!arows.length) return null;
+          return api("attendance?on_conflict=day,kind,person_name,section", {
+            method: "POST", body: arows, prefer: "resolution=merge-duplicates,return=minimal"
+          });
+        });
+      }
+      /* Save a full day sheet for one section: write THIS teacher's own sheet first,
+         then rebuild the shared record from everyone's sheets (see refreshSharedDay). */
       function persistDaySheet(sec, marks) {
         var day = state.attDate, me = state.user.name;
-        var arows = [], srows = [];
+        var srows = [];
         studentsOf(sec).forEach(function (s) {
           var m = marks[s.name];
           if (!m) return;
-          arows.push({ day: day, kind: "student", person_name: s.name, section: sec, status: m });
           srows.push({ day: day, student_name: s.name, section: sec, teacher_name: me, status: m });
         });
-        if (!arows.length) return Promise.resolve();
-        return api("attendance?on_conflict=day,kind,person_name,section", {
-          method: "POST", body: arows, prefer: "resolution=merge-duplicates,return=minimal"
+        if (!srows.length) return Promise.resolve();
+        return api("subject_marks?on_conflict=day,student_name,teacher_name", {
+          method: "POST", body: srows, prefer: "resolution=merge-duplicates,return=minimal"
         }).then(function () {
-          return api("subject_marks?on_conflict=day,student_name,teacher_name", {
-            method: "POST", body: srows, prefer: "resolution=merge-duplicates,return=minimal"
-          });
+          return refreshSharedDay(day, sec);
         });
       }
       function bulkImportFiles(fileList) {
@@ -1493,23 +1510,30 @@
         });
         if (!rows.length) { msg.className = "save-msg err"; msg.textContent = "لم يتم تسجيل أي طالب بعد."; return; }
         btn.disabled = true; msg.className = "save-msg"; msg.textContent = "جارٍ الحفظ…";
-        api("attendance?on_conflict=day,kind,person_name,section", {
-          method: "POST", body: rows, prefer: "resolution=merge-duplicates,return=minimal"
-        }).then(function () {
-          // Record this teacher's own sheet per student (his subject) so the principal
-          // can open the teacher and see exactly who he marked present/absent.
-          if (!state.user || state.user.role !== "teacher") return null;
-          var srows = [];
+        // Write THIS teacher's own sheet first (keyed by his name — no other teacher's
+        // sheet is ever touched), then rebuild the shared day record from ALL teachers'
+        // sheets, so his save can never erase another teacher's absence. (2026-12-01)
+        var srows = [];
+        if (state.user && state.user.role === "teacher") {
           list.forEach(function (s) {
             if (state.attMarks[s.name]) {
               srows.push({ day: state.attDate, student_name: s.name, section: state.attSection, teacher_name: state.user.name, status: state.attMarks[s.name] });
             }
           });
-          if (!srows.length) return null;
-          return api("subject_marks?on_conflict=day,student_name,teacher_name", {
+        }
+        var saveChain;
+        if (srows.length) {
+          saveChain = api("subject_marks?on_conflict=day,student_name,teacher_name", {
             method: "POST", body: srows, prefer: "resolution=merge-duplicates,return=minimal"
-          }).catch(function () { return null; });
-        }).then(function () {
+          }).then(function () {
+            return refreshSharedDay(state.attDate, state.attSection);
+          });
+        } else {
+          saveChain = api("attendance?on_conflict=day,kind,person_name,section", {
+            method: "POST", body: rows, prefer: "resolution=merge-duplicates,return=minimal"
+          });
+        }
+        saveChain.then(function () {
           state.attTouched = {};
           msg.className = "save-msg ok"; msg.textContent = "تم حفظ حضور " + rows.length + " طالبًا بنجاح ✓";
           toast("تم حفظ الحضور في قاعدة البيانات المركزية");
