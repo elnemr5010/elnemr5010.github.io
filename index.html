@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 1 ديسمبر 2026 — رصد نور المنفصل</div></footer>
+        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 1 ديسمبر 2026 — رصد نور بالحصص</div></footer>
       </div>
     </div>
 
@@ -1561,7 +1561,13 @@
         var html = '<div class="toolbar"><div class="field"><label for="noorDate">اليوم</label>' +
           '<input type="date" id="noorDate" value="' + state.noorDate + '"></div>' +
           '<div class="muted small" style="padding-bottom:.4rem">' + esc(fmtDay(state.noorDate)) + "</div></div>";
-        html += '<div class="card" style="margin-bottom:1rem"><p class="muted small" style="margin:0">📋 <b>رصد منفصل لنظام نور:</b> هذا الرصد خاص بك وحدك — لا يظهر للمعلمين ولا يؤثر في تحضيرهم ولا في تقاريرهم، ومستقل تمامًا عن جدول الحصص. علّم طلاب كل شعبة واحفظ، ثم صدّر غياب اليوم كله من الزر تحت.</p></div>';
+        html += '<div class="card" style="margin-bottom:1rem"><p class="muted small" style="margin:0">📋 <b>رصد منفصل لنظام نور:</b> هذا الرصد خاص بك وحدك — لا يظهر للمعلمين ولا يؤثر في تحضيرهم ولا في تقاريرهم، ومستقل تمامًا عن جدول الحصص. اختار «اليوم كامل» أو أي حصة وارصدها لوحدها، علّم الطلاب واحفظ، ثم صدّر غياب اليوم كله من الزر تحت.</p></div>';
+        html += '<div class="card" style="margin-bottom:1rem"><h3 style="margin:0 0 .6rem">الفترة — اختار اليوم كامل أو الحصة اللي هترصدها</h3><div id="noorPeriodBar"></div></div>';
+        html += '<div class="card" style="margin-bottom:1rem"><h2 style="margin-top:0">📥 استيراد جماعي — كشوف كل الشعب دفعة واحدة</h2>' +
+          '<p class="muted small" style="margin-top:-.4rem">اختار الفترة من الشريط اللي فوق الأول (اليوم كامل أو حصة معينة)، ثم اختار ملفات الحاضرين (Excel أو CSV) بتاعة الشعب كلها مرة واحدة — كل ملف هيتوزع على شعبته تلقائيًا من أسماء الطلاب، واللي في الملف حاضر والباقي غايب، ويتحفظ في رصد نور لليوم والفترة المختارين.</p>' +
+          '<label class="btn btn-primary" for="noorBulkFile" style="cursor:pointer;margin:0">📥 اختيار الملفات…</label>' +
+          '<input type="file" id="noorBulkFile" accept=".xlsx,.xls,.csv" multiple style="display:none">' +
+          '<div id="noorBulkResults"></div></div>';
         html += '<div class="att-layout">';
         html += '<aside class="sections-panel"><h3>الشعب</h3><ul class="section-list">';
         secs.forEach(function (sec) {
@@ -1577,13 +1583,108 @@
         Array.prototype.forEach.call(document.querySelectorAll("[data-nsec]"), function (b) {
           b.addEventListener("click", function () { state.noorSection = b.getAttribute("data-nsec"); renderNoor(); });
         });
+        var nbf = $("noorBulkFile");
+        if (nbf) nbf.addEventListener("change", function () {
+          if (this.files && this.files.length) noorBulkImportFiles(this.files);
+          this.value = "";
+        });
+        paintNoorPeriods();
         if (state.noorSection) loadNoorMarks();
       }
+      /* Save one full Noor sheet (one section, the selected day+period) into noor_marks only. */
+      function noorPersistSheet(sec, marks) {
+        var day = state.noorDate, per = state.noorPeriod || 0, me = state.user.name;
+        var rows = [];
+        studentsOf(sec).forEach(function (s) {
+          var m = marks[s.name];
+          if (!m) return;
+          rows.push({ day: day, student_name: s.name, section: sec, status: m, marked_by: me, period: per });
+        });
+        if (!rows.length) return Promise.resolve();
+        return api("noor_marks?on_conflict=day,student_name,period", {
+          method: "POST", body: rows, prefer: "resolution=merge-duplicates,return=minimal"
+        });
+      }
+      /* Bulk import for the Noor sheet: many files at once, each auto-routed to its
+         section by student names (same matching as the teachers' import), saved to
+         noor_marks for the selected day + period. Teachers' data is never touched. */
+      function noorBulkImportFiles(fileList) {
+        var box = $("noorBulkResults");
+        var secs = mySections();
+        var files = Array.prototype.slice.call(fileList || []);
+        if (!files.length || !secs.length) return;
+        var perLabel = state.noorPeriod ? ("الحصة " + state.noorPeriod) : "اليوم كامل";
+        var lines = [], routed = {};
+        if (box) box.innerHTML = '<p class="muted small" style="margin:.6rem 0 0">جارٍ قراءة ' + files.length + ' ملف وفرزهم على الشعب (' + perLabel + ')…</p>';
+        var chain = Promise.resolve();
+        files.forEach(function (file) {
+          chain = chain.then(function () {
+            return readImportRows(file).then(function (rows) {
+              var sets = nameSetsFromRows(rows);
+              var scored = secs.map(function (sec) {
+                return { sec: sec, n: countMatches(sets, studentsOf(sec)) };
+              }).sort(function (a, b) { return b.n - a.n; });
+              var best = scored[0], second = scored[1];
+              if (!best || best.n < 3) {
+                lines.push({ ok: false, text: "✗ " + file.name + " — لم يتم التعرف على فصله" + (best && best.n ? " (أقرب فصل: " + best.sec + " — تطابق " + best.n + " اسم بس)" : "") + " — استورده من جوه فصله نفسه." });
+                return null;
+              }
+              if (second && second.n === best.n) {
+                lines.push({ ok: false, text: "✗ " + file.name + " — الأسماء متطابقة بين فصلين (" + best.sec + " و" + second.sec + ") — استورده من جوه الفصل نفسه عشان يتحط صح." });
+                return null;
+              }
+              var list = studentsOf(best.sec);
+              var marks = {}, present = 0;
+              list.forEach(function (s) {
+                var hit = sets.full[normName(s.name)] || sets.key[firstLastKey(s.name)];
+                marks[s.name] = hit ? "حاضر" : "غايب";
+                if (hit) present++;
+              });
+              var dup = routed[best.sec] ? " (استبدل ملف قبله لنفس الفصل)" : "";
+              routed[best.sec] = true;
+              return noorPersistSheet(best.sec, marks).then(function () {
+                lines.push({ ok: true, text: "✓ " + file.name + " ← " + best.sec + " (" + perLabel + "): حاضر " + present + " — غايب " + (list.length - present) + " — اتحفظ في رصد نور ✓" + dup });
+              }).catch(function () {
+                lines.push({ ok: false, text: "✗ " + file.name + " ← " + best.sec + ": اتعرف على الفصل بس الحفظ فشل — حاول تاني." });
+              });
+            }).catch(function () {
+              lines.push({ ok: false, text: "✗ " + file.name + " — تعذّرت قراءته (اتأكد إنه Excel أو CSV سليم)." });
+            });
+          });
+        });
+        chain.then(function () {
+          if (box) box.innerHTML = '<ul class="summary-list" style="margin-top:.6rem">' + lines.map(function (l) {
+            return '<li class="summary-row"><span class="sname"' + (l.ok ? "" : ' style="color:var(--absent)"') + ">" + esc(l.text) + "</span></li>";
+          }).join("") + "</ul>";
+          var okCount = lines.filter(function (l) { return l.ok; }).length;
+          toast(okCount ? ("تم استيراد " + okCount + " من " + lines.length + " ملف إلى رصد نور (" + perLabel + ")") : "لم يتم استيراد أي ملف — راجع النتائج تحت", !okCount);
+          if (state.noorSection && routed[state.noorSection] && state.tab === "noor") loadNoorMarks();
+        });
+      }
+      /* Period selector for the Noor sheet: 0 = the whole day, 1-7 = a single period.
+         Each period has its OWN sheet in noor_marks (keyed day+student+period). */
+      function paintNoorPeriods() {
+        var bar = $("noorPeriodBar");
+        if (!bar) return;
+        if (state.noorPeriod == null) state.noorPeriod = 0;
+        var html = "";
+        for (var p = 0; p <= 7; p++) {
+          html += '<button type="button" class="btn ' + (state.noorPeriod === p ? "btn-primary" : "btn-ghost") + ' btn-sm" data-nper="' + p + '" style="margin:0 0 .4rem .4rem">' + (p === 0 ? "اليوم كامل" : "الحصة " + p) + "</button>";
+        }
+        bar.innerHTML = html;
+        Array.prototype.forEach.call(bar.querySelectorAll("[data-nper]"), function (b) {
+          b.addEventListener("click", function () {
+            state.noorPeriod = Number(b.getAttribute("data-nper"));
+            paintNoorPeriods();
+            loadNoorMarks();
+          });
+        });
+      }
       function loadNoorMarks() {
-        var day = state.noorDate, sec = state.noorSection;
-        api("noor_marks?select=student_name,status&day=eq." + day + "&section=eq." + encodeURIComponent(sec) + "&limit=500")
+        var day = state.noorDate, sec = state.noorSection, per = state.noorPeriod || 0;
+        api("noor_marks?select=student_name,status&day=eq." + day + "&section=eq." + encodeURIComponent(sec) + "&period=eq." + per + "&limit=500")
           .then(function (rows) {
-            if (state.tab !== "noor" || state.noorDate !== day || state.noorSection !== sec) return;
+            if (state.tab !== "noor" || state.noorDate !== day || state.noorSection !== sec || (state.noorPeriod || 0) !== per) return;
             state.noorMarks = {};
             (rows || []).forEach(function (r) { state.noorMarks[r.student_name] = r.status; });
             paintNoorStudents();
@@ -1612,7 +1713,7 @@
         });
         html += "</ul>";
         html += '<div class="save-bar">' +
-          '<button type="button" class="btn btn-primary" id="saveNoor" style="min-height:3rem;padding-inline:1.6rem">حفظ رصد نور</button>' +
+          '<button type="button" class="btn btn-primary" id="saveNoor" style="min-height:3rem;padding-inline:1.6rem">' + (state.noorPeriod ? "حفظ رصد الحصة " + state.noorPeriod : "حفظ رصد اليوم كامل") + '</button>' +
           '<button type="button" class="btn btn-green" id="exportNoorBtn" style="min-height:3rem">تصدير غياب اليوم كله لنور (Excel)</button>' +
           '<span class="save-msg" id="noorMsg"></span></div>';
         body.innerHTML = html;
@@ -1646,11 +1747,11 @@
         var rows = [];
         studentsOf(state.noorSection).forEach(function (s) {
           var m = state.noorMarks[s.name];
-          if (m) rows.push({ day: state.noorDate, student_name: s.name, section: state.noorSection, status: m, marked_by: state.user.name });
+          if (m) rows.push({ day: state.noorDate, student_name: s.name, section: state.noorSection, status: m, marked_by: state.user.name, period: state.noorPeriod || 0 });
         });
         if (!rows.length) { msg.className = "save-msg err"; msg.textContent = "لم يتم رصد أي طالب بعد."; return; }
         btn.disabled = true; msg.className = "save-msg"; msg.textContent = "جارٍ الحفظ…";
-        api("noor_marks?on_conflict=day,student_name", {
+        api("noor_marks?on_conflict=day,student_name,period", {
           method: "POST", body: rows, prefer: "resolution=merge-duplicates,return=minimal"
         }).then(function () {
           msg.className = "save-msg ok"; msg.textContent = "تم حفظ رصد نور (" + rows.length + " طالبًا) ✓";
@@ -1663,16 +1764,29 @@
       function exportNoorDay() {
         var day = state.noorDate, btn = $("exportNoorBtn");
         btn.disabled = true;
-        api("noor_marks?select=student_name,section,status&day=eq." + day + "&status=eq." + encodeURIComponent("غايب") + "&limit=2000")
+        api("noor_marks?select=student_name,section,period&day=eq." + day + "&status=eq." + encodeURIComponent("غايب") + "&limit=5000")
           .then(function (rows) {
             rows = rows || [];
-            var out = [["اسم الطالب", "الصف والشعبة"]];
-            rows.slice().sort(function (a, b) { return (a.section + a.student_name).localeCompare(b.section + b.student_name, "ar"); })
-              .forEach(function (r) { out.push([r.student_name, r.section]); });
-            if (out.length === 1) out.push(["لا يوجد طلاب غائبون في رصد نور لهذا اليوم", "—"]);
+            // One row per student, listing every period he was absent in (0 = whole day).
+            var byStudent = {};
+            rows.forEach(function (r) {
+              var k = r.section + "|" + r.student_name;
+              if (!byStudent[k]) byStudent[k] = { name: r.student_name, section: r.section, periods: [] };
+              byStudent[k].periods.push(r.period || 0);
+            });
+            var students = Object.keys(byStudent).map(function (k) { return byStudent[k]; })
+              .sort(function (a, b) { return (a.section + a.name).localeCompare(b.section + b.name, "ar"); });
+            var out = [["اسم الطالب", "الصف والشعبة", "غايب في"]];
+            students.forEach(function (s) {
+              var label = s.periods.slice().sort(function (a, b) { return a - b; }).map(function (p) {
+                return p === 0 ? "اليوم كامل" : "الحصة " + p;
+              }).join("، ");
+              out.push([s.name, s.section, label]);
+            });
+            if (out.length === 1) out.push(["لا يوجد طلاب غائبون في رصد نور لهذا اليوم", "—", "—"]);
             var blob = buildXlsxBlob([
-              { name: "غياب اليوم — نور", rows: [["ثانوية منارات المجد الأهلية — غياب اليوم (رصد نور)"], ["التاريخ", day], ["عدد الغائبين", String(rows.length)]], colWidths: [30, 30] },
-              { name: "الغائبون", rows: out, colWidths: [38, 26] }
+              { name: "غياب اليوم — نور", rows: [["ثانوية منارات المجد الأهلية — غياب اليوم (رصد نور)"], ["التاريخ", day], ["عدد الغائبين", String(students.length)]], colWidths: [30, 30] },
+              { name: "الغائبون", rows: out, colWidths: [38, 26, 24] }
             ]);
             downloadBlob(blob, "غياب-نور-" + day + ".xlsx");
             toast("تم تنزيل ملف غياب نور");
