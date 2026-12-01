@@ -1884,7 +1884,16 @@
             rows: outRows,
             names: [],
             emptyText: "لا يوجد طلاب غائبون في رصد نور لهذه الفترة"
-          }).then(function (blob) { downloadBlob(blob, fname); toast("تم تنزيل كشف غياب نور PDF"); });
+          }).then(function (blob) {
+            // Silent download ONLY (user request): bypass downloadBlob on purpose —
+            // it pops the «📤 مشاركة» bar after every export, and Khaled wants no share UI at all.
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement("a");
+            a.href = url; a.download = fname;
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+            toast("تم تنزيل كشف غياب نور PDF");
+          });
         }).catch(function () {
           toast("تعذّر تجهيز الـPDF — حاول مجددًا", true);
         }).then(function () { btn.disabled = false; });
