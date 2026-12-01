@@ -1884,7 +1884,7 @@
             rows: outRows,
             names: [],
             emptyText: "لا يوجد طلاب غائبون في رصد نور لهذه الفترة"
-          }).then(function (blob) { return sharePdfBlob(blob, fname, "كشف غياب نور — " + scopeLabel); });
+          }).then(function (blob) { downloadBlob(blob, fname); toast("تم تنزيل كشف غياب نور PDF"); });
         }).catch(function () {
           toast("تعذّر تجهيز الـPDF — حاول مجددًا", true);
         }).then(function () { btn.disabled = false; });
