@@ -1605,6 +1605,34 @@
           method: "POST", body: rows, prefer: "resolution=merge-duplicates,return=minimal"
         });
       }
+      /* Per-section import for the Noor sheet: ONE file for the section currently open —
+         students named in the file are حاضر, the rest غايب (same first+last matching),
+         filled into the sheet and saved at once to noor_marks for the selected
+         day + period. (2026-12-01) */
+      function noorImportSectionFile(file) {
+        var sec = state.noorSection, per = state.noorPeriod || 0;
+        readImportRows(file).then(function (rows) {
+          var sets = nameSetsFromRows(rows);
+          var list = studentsOf(sec);
+          var marks = {}, present = 0;
+          list.forEach(function (s) {
+            var hit = sets.full[normName(s.name)] || sets.key[firstLastKey(s.name)];
+            marks[s.name] = hit ? "حاضر" : "غايب";
+            if (hit) present++;
+          });
+          if (!present) {
+            toast("لم يتم التعرف على أي طالب من الملف في هذه الشعبة — اتأكد إن الملف بتاعها", true);
+            return;
+          }
+          state.noorMarks = marks;
+          paintNoorStudents();
+          return noorPersistSheet(sec, marks).then(function () {
+            toast("تم استيراد " + sec + " (" + (per ? "الحصة " + per : "اليوم كامل") + "): حاضر " + present + " — غايب " + (list.length - present) + " — اتحفظ في رصد نور ✓");
+          });
+        }).catch(function () {
+          toast("تعذّرت قراءة الملف — اتأكد إنه Excel أو CSV سليم", true);
+        });
+      }
       /* Bulk import for the Noor sheet: many files at once, each auto-routed to its
          section by student names (same matching as the teachers' import), saved to
          noor_marks for the selected day + period. Teachers' data is never touched. */
@@ -1701,6 +1729,8 @@
         if (!list.length) { body.innerHTML = '<p class="muted">لا يوجد طلاب في هذه الشعبة بعد.</p>'; return; }
         var html = '<div class="toolbar" style="margin-bottom:.7rem">' +
           '<button type="button" class="btn btn-ghost btn-sm" id="noorAllPresent">الكل حاضر</button>' +
+          '<label class="btn btn-ghost btn-sm" for="noorImportFile" style="cursor:pointer;margin:0">📥 استيراد الحاضرين من ملف (Excel)</label>' +
+          '<input type="file" id="noorImportFile" accept=".xlsx,.xls,.csv" style="display:none">' +
           '<span class="muted small" id="noorCount"></span></div>';
         html += '<ul class="student-list">';
         list.forEach(function (s, i) {
@@ -1729,6 +1759,11 @@
         $("noorAllPresent").addEventListener("click", function () {
           list.forEach(function (s) { state.noorMarks[s.name] = "حاضر"; });
           paintNoorStudents();
+        });
+        var nif = $("noorImportFile");
+        if (nif) nif.addEventListener("change", function () {
+          if (this.files && this.files[0]) noorImportSectionFile(this.files[0]);
+          this.value = "";
         });
         $("saveNoor").addEventListener("click", saveNoorMarks);
         $("exportNoorBtn").addEventListener("click", exportNoorDay);
