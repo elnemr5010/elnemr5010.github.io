@@ -1715,6 +1715,7 @@
         html += '<div class="save-bar">' +
           '<button type="button" class="btn btn-primary" id="saveNoor" style="min-height:3rem;padding-inline:1.6rem">' + (state.noorPeriod ? "حفظ رصد الحصة " + state.noorPeriod : "حفظ رصد اليوم كامل") + '</button>' +
           '<button type="button" class="btn btn-green" id="exportNoorBtn" style="min-height:3rem">تصدير غياب اليوم كله لنور (Excel)</button>' +
+          '<button type="button" class="btn btn-green" id="exportNoorPeriodsBtn" style="min-height:3rem">تصدير غياب كل حصة — كل الشعب (Excel)</button>' +
           '<span class="save-msg" id="noorMsg"></span></div>';
         body.innerHTML = html;
         updateNoorCount();
@@ -1730,6 +1731,7 @@
         });
         $("saveNoor").addEventListener("click", saveNoorMarks);
         $("exportNoorBtn").addEventListener("click", exportNoorDay);
+        $("exportNoorPeriodsBtn").addEventListener("click", exportNoorByPeriod);
       }
       function updateNoorCount() {
         var el = $("noorCount");
@@ -1790,6 +1792,50 @@
             ]);
             downloadBlob(blob, "غياب-نور-" + day + ".xlsx");
             toast("تم تنزيل ملف غياب نور");
+          })
+          .catch(function () { toast("تعذّر قراءة رصد نور", true); })
+          .then(function () { btn.disabled = false; });
+      }
+
+      /* Per-period absence export for the Noor clerk: one workbook for the day with a
+         summary sheet plus one sheet per period (and the whole-day sheet), each listing
+         the absent students of ALL sections in that period. (2026-12-01) */
+      function exportNoorByPeriod() {
+        var day = state.noorDate, btn = $("exportNoorPeriodsBtn");
+        btn.disabled = true;
+        api("noor_marks?select=student_name,section,period&day=eq." + day + "&status=eq." + encodeURIComponent("غايب") + "&limit=5000")
+          .then(function (rows) {
+            rows = rows || [];
+            var byPeriod = {};
+            rows.forEach(function (r) {
+              var p = r.period || 0;
+              if (!byPeriod[p]) byPeriod[p] = [];
+              byPeriod[p].push(r);
+            });
+            var periods = Object.keys(byPeriod).map(Number).sort(function (a, b) { return a - b; });
+            var uniqueStudents = {};
+            rows.forEach(function (r) { uniqueStudents[r.section + "|" + r.student_name] = true; });
+            var summary = [
+              ["ثانوية منارات المجد الأهلية — غياب اليوم بالحصص (رصد نور)"],
+              ["التاريخ", day],
+              ["إجمالي الطلاب الغائبين (بدون تكرار)", String(Object.keys(uniqueStudents).length)],
+              [],
+              ["الفترة", "عدد الغائبين"]
+            ];
+            periods.forEach(function (p) {
+              summary.push([p === 0 ? "اليوم كامل" : "الحصة " + p, String(byPeriod[p].length)]);
+            });
+            if (!periods.length) summary.push(["لا يوجد طلاب غائبون في رصد نور لهذا اليوم", "0"]);
+            var sheets = [{ name: "ملخص الحصص", rows: summary, colWidths: [38, 16] }];
+            periods.forEach(function (p) {
+              var out = [["اسم الطالب", "الشعبة"]];
+              byPeriod[p].slice().sort(function (a, b) { return (a.section + a.student_name).localeCompare(b.section + b.student_name, "ar"); })
+                .forEach(function (r) { out.push([r.student_name, r.section]); });
+              sheets.push({ name: p === 0 ? "اليوم كامل" : "الحصة " + p, rows: out, colWidths: [38, 26] });
+            });
+            var blob = buildXlsxBlob(sheets);
+            downloadBlob(blob, "غياب-نور-بالحصص-" + day + ".xlsx");
+            toast("تم تنزيل ملف غياب نور بالحصص");
           })
           .catch(function () { toast("تعذّر قراءة رصد نور", true); })
           .then(function () { btn.disabled = false; });
