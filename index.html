@@ -1716,6 +1716,7 @@
           '<button type="button" class="btn btn-primary" id="saveNoor" style="min-height:3rem;padding-inline:1.6rem">' + (state.noorPeriod ? "حفظ رصد الحصة " + state.noorPeriod : "حفظ رصد اليوم كامل") + '</button>' +
           '<button type="button" class="btn btn-green" id="exportNoorBtn" style="min-height:3rem">تصدير غياب اليوم كله لنور (Excel)</button>' +
           '<button type="button" class="btn btn-green" id="exportNoorPeriodsBtn" style="min-height:3rem">تصدير غياب كل حصة — كل الشعب (Excel)</button>' +
+          '<button type="button" class="btn btn-ghost" id="exportNoorPdfBtn" style="min-height:3rem">📤 غياب نور PDF ملوّن — كل الشعب</button>' +
           '<span class="save-msg" id="noorMsg"></span></div>';
         body.innerHTML = html;
         updateNoorCount();
@@ -1732,6 +1733,7 @@
         $("saveNoor").addEventListener("click", saveNoorMarks);
         $("exportNoorBtn").addEventListener("click", exportNoorDay);
         $("exportNoorPeriodsBtn").addEventListener("click", exportNoorByPeriod);
+        $("exportNoorPdfBtn").addEventListener("click", exportNoorPdf);
       }
       function updateNoorCount() {
         var el = $("noorCount");
@@ -1839,6 +1841,53 @@
           })
           .catch(function () { toast("تعذّر قراءة رصد نور", true); })
           .then(function () { btn.disabled = false; });
+      }
+
+      /* Colored absence PDF for the Noor clerk (same canvas engine as the other site
+         reports, shared immediately): follows the selected period — 0 exports the whole
+         day for all sections (one row per student, missed periods noted), 1-7 exports
+         that single period for all sections at once. (2026-12-01) */
+      function exportNoorPdf() {
+        var day = state.noorDate, per = state.noorPeriod || 0, btn = $("exportNoorPdfBtn");
+        btn.disabled = true;
+        toast("جاري تجهيز الـPDF…");
+        var url = "noor_marks?select=student_name,section,period&day=eq." + day + "&status=eq." + encodeURIComponent("غايب") + (per ? "&period=eq." + per : "") + "&limit=5000";
+        api(url).then(function (rows) {
+          rows = rows || [];
+          var outRows;
+          if (per) {
+            outRows = rows.slice().sort(function (a, b) { return (a.section + a.student_name).localeCompare(b.section + b.student_name, "ar"); })
+              .map(function (r) { return { name: r.student_name, section: r.section }; });
+          } else {
+            var byStudent = {};
+            rows.forEach(function (r) {
+              var k = r.section + "|" + r.student_name;
+              if (!byStudent[k]) byStudent[k] = { name: r.student_name, section: r.section, periods: [] };
+              byStudent[k].periods.push(r.period || 0);
+            });
+            outRows = Object.keys(byStudent).map(function (k) { return byStudent[k]; })
+              .sort(function (a, b) { return (a.section + a.name).localeCompare(b.section + b.name, "ar"); })
+              .map(function (s) {
+                var label = s.periods.slice().sort(function (a, b) { return a - b; }).map(function (p) {
+                  return p === 0 ? "اليوم كامل" : "الحصة " + p;
+                }).join("، ");
+                return { name: s.name, section: s.section + " — غايب في: " + label };
+              });
+          }
+          var scopeLabel = per ? ("الحصة " + per) : "اليوم كله";
+          var chips = [{ text: "📅 " + fmtDay(day) }, { text: "رصد نور: " + state.user.name }, { text: "الفترة: " + scopeLabel }, { text: "عدد الغائبين: " + outRows.length, hot: true }];
+          var fname = per ? ("غياب نور حصة " + per + " " + day + ".pdf") : ("غياب نور " + day + ".pdf");
+          return reportPdfBlob({
+            badge: "رصد نور",
+            title: "كشف غياب نور — " + scopeLabel + " — جميع الشعب",
+            chips: chips,
+            rows: outRows,
+            names: [],
+            emptyText: "لا يوجد طلاب غائبون في رصد نور لهذه الفترة"
+          }).then(function (blob) { return sharePdfBlob(blob, fname, "كشف غياب نور — " + scopeLabel); });
+        }).catch(function () {
+          toast("تعذّر تجهيز الـPDF — حاول مجددًا", true);
+        }).then(function () { btn.disabled = false; });
       }
 
       /* ================= My attendance (teacher sees ONLY his own record) ================= */
