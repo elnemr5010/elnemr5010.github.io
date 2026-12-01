@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 1 ديسمبر 2026 — تذكّر الدخول + عزل تحضير المعلمين</div></footer>
+        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 1 ديسمبر 2026 — رصد نور المنفصل</div></footer>
       </div>
     </div>
 
@@ -610,6 +610,7 @@
           t.push({ id: "teachers", label: "حضور المعلمين" });
           t.push({ id: "report", label: "تقرير المدير" });
           t.push({ id: "repeat", label: "متابعة الغياب" });
+          if (isNoorClerk()) t.push({ id: "noor", label: "📋 رصد نور" });
         }
         t.push({ id: "history", label: "السجل والإحصائيات" });
         if (state.user.role === "admin") t.push({ id: "admin", label: "الإدارة" });
@@ -631,6 +632,7 @@
         else if (state.tab === "teachers") renderTeacherAtt();
         else if (state.tab === "report") renderReport();
         else if (state.tab === "repeat") renderRepeatAbs();
+        else if (state.tab === "noor") renderNoor();
         else if (state.tab === "history") renderHistory();
         else if (state.tab === "admin") renderAdmin();
       }
@@ -1541,6 +1543,142 @@
           msg.className = "save-msg err"; msg.textContent = "فشل الحفظ — تحقق من الاتصال وحاول مجددًا.";
           toast("فشل الحفظ", true);
         }).then(function () { btn.disabled = false; });
+      }
+
+      /* ================= Noor clerk: fully separate marking (خالد سعيد) =================
+         His marks live ONLY in the noor_marks table — never in subject_marks, lesson_marks
+         or the shared attendance record — so teachers' marking and reports are untouched,
+         and his sheet is independent of the timetable and of the teachers. (2026-12-01) */
+      function isNoorClerk() {
+        return !!(state.user && state.user.role === "admin" && state.user.name === "خالد سعيد");
+      }
+      function renderNoor() {
+        if (!isNoorClerk()) { state.tab = "students"; renderTabs(); renderStudentAtt(); return; }
+        if (!state.noorDate) state.noorDate = todayStr();
+        if (!state.noorMarks) state.noorMarks = {};
+        var secs = mySections();
+        if (!state.noorSection || secs.indexOf(state.noorSection) < 0) state.noorSection = secs[0] || null;
+        var html = '<div class="toolbar"><div class="field"><label for="noorDate">اليوم</label>' +
+          '<input type="date" id="noorDate" value="' + state.noorDate + '"></div>' +
+          '<div class="muted small" style="padding-bottom:.4rem">' + esc(fmtDay(state.noorDate)) + "</div></div>";
+        html += '<div class="card" style="margin-bottom:1rem"><p class="muted small" style="margin:0">📋 <b>رصد منفصل لنظام نور:</b> هذا الرصد خاص بك وحدك — لا يظهر للمعلمين ولا يؤثر في تحضيرهم ولا في تقاريرهم، ومستقل تمامًا عن جدول الحصص. علّم طلاب كل شعبة واحفظ، ثم صدّر غياب اليوم كله من الزر تحت.</p></div>';
+        html += '<div class="att-layout">';
+        html += '<aside class="sections-panel"><h3>الشعب</h3><ul class="section-list">';
+        secs.forEach(function (sec) {
+          html += '<li><button type="button" class="section-item' + (sec === state.noorSection ? " active" : "") + '" data-nsec="' + esc(sec) + '">' +
+            '<span class="dot' + (studentsOf(sec).length ? "" : " none") + '"></span>' + esc(sec) +
+            '<span class="cnt">' + studentsOf(sec).length + " طالب</span></button></li>";
+        });
+        html += "</ul></aside>";
+        html += '<div class="card" id="noorMain"><h2>' + (state.noorSection ? esc(state.noorSection) : "لا توجد شعب") + '</h2><div id="noorBody"><p class="muted">جارٍ تحميل الرصد…</p></div></div>';
+        html += "</div>";
+        $("tabContent").innerHTML = html;
+        $("noorDate").addEventListener("change", function () { state.noorDate = this.value; renderNoor(); });
+        Array.prototype.forEach.call(document.querySelectorAll("[data-nsec]"), function (b) {
+          b.addEventListener("click", function () { state.noorSection = b.getAttribute("data-nsec"); renderNoor(); });
+        });
+        if (state.noorSection) loadNoorMarks();
+      }
+      function loadNoorMarks() {
+        var day = state.noorDate, sec = state.noorSection;
+        api("noor_marks?select=student_name,status&day=eq." + day + "&section=eq." + encodeURIComponent(sec) + "&limit=500")
+          .then(function (rows) {
+            if (state.tab !== "noor" || state.noorDate !== day || state.noorSection !== sec) return;
+            state.noorMarks = {};
+            (rows || []).forEach(function (r) { state.noorMarks[r.student_name] = r.status; });
+            paintNoorStudents();
+          })
+          .catch(function () {
+            var b = $("noorBody");
+            if (b) b.innerHTML = '<p style="color:var(--absent);font-weight:700">تعذّر تحميل الرصد — تحقق من الاتصال وحاول مجددًا.</p>';
+          });
+      }
+      function paintNoorStudents() {
+        var body = $("noorBody");
+        if (!body) return;
+        var list = studentsOf(state.noorSection);
+        if (!list.length) { body.innerHTML = '<p class="muted">لا يوجد طلاب في هذه الشعبة بعد.</p>'; return; }
+        var html = '<div class="toolbar" style="margin-bottom:.7rem">' +
+          '<button type="button" class="btn btn-ghost btn-sm" id="noorAllPresent">الكل حاضر</button>' +
+          '<span class="muted small" id="noorCount"></span></div>';
+        html += '<ul class="student-list">';
+        list.forEach(function (s, i) {
+          var m = state.noorMarks[s.name];
+          html += '<li class="student-row"><span class="num">' + (i + 1) + '</span><span class="sname">' + esc(s.name) + "</span>" +
+            '<span class="mark-btns">' +
+            '<button type="button" class="mark-btn' + (m === "حاضر" ? " on-present" : "") + '" data-nname="' + esc(s.name) + '" data-nmark="حاضر">حاضر</button>' +
+            '<button type="button" class="mark-btn' + (m === "غايب" ? " on-absent" : "") + '" data-nname="' + esc(s.name) + '" data-nmark="غايب">غايب</button>' +
+            "</span></li>";
+        });
+        html += "</ul>";
+        html += '<div class="save-bar">' +
+          '<button type="button" class="btn btn-primary" id="saveNoor" style="min-height:3rem;padding-inline:1.6rem">حفظ رصد نور</button>' +
+          '<button type="button" class="btn btn-green" id="exportNoorBtn" style="min-height:3rem">تصدير غياب اليوم كله لنور (Excel)</button>' +
+          '<span class="save-msg" id="noorMsg"></span></div>';
+        body.innerHTML = html;
+        updateNoorCount();
+        Array.prototype.forEach.call(body.querySelectorAll("[data-nmark]"), function (b) {
+          b.addEventListener("click", function () {
+            state.noorMarks[b.getAttribute("data-nname")] = b.getAttribute("data-nmark");
+            paintNoorStudents();
+          });
+        });
+        $("noorAllPresent").addEventListener("click", function () {
+          list.forEach(function (s) { state.noorMarks[s.name] = "حاضر"; });
+          paintNoorStudents();
+        });
+        $("saveNoor").addEventListener("click", saveNoorMarks);
+        $("exportNoorBtn").addEventListener("click", exportNoorDay);
+      }
+      function updateNoorCount() {
+        var el = $("noorCount");
+        if (!el) return;
+        var list = studentsOf(state.noorSection), marked = 0, absent = 0;
+        list.forEach(function (s) {
+          var m = state.noorMarks[s.name];
+          if (m) marked++;
+          if (m === "غايب") absent++;
+        });
+        el.textContent = "تم رصد " + marked + " من " + list.length + (absent ? " — الغائبون: " + absent : "");
+      }
+      function saveNoorMarks() {
+        var btn = $("saveNoor"), msg = $("noorMsg");
+        var rows = [];
+        studentsOf(state.noorSection).forEach(function (s) {
+          var m = state.noorMarks[s.name];
+          if (m) rows.push({ day: state.noorDate, student_name: s.name, section: state.noorSection, status: m, marked_by: state.user.name });
+        });
+        if (!rows.length) { msg.className = "save-msg err"; msg.textContent = "لم يتم رصد أي طالب بعد."; return; }
+        btn.disabled = true; msg.className = "save-msg"; msg.textContent = "جارٍ الحفظ…";
+        api("noor_marks?on_conflict=day,student_name", {
+          method: "POST", body: rows, prefer: "resolution=merge-duplicates,return=minimal"
+        }).then(function () {
+          msg.className = "save-msg ok"; msg.textContent = "تم حفظ رصد نور (" + rows.length + " طالبًا) ✓";
+          toast("تم حفظ رصد نور — تحضير المعلمين لم يتأثر");
+        }).catch(function () {
+          msg.className = "save-msg err"; msg.textContent = "فشل الحفظ — تحقق من الاتصال وحاول مجددًا.";
+          toast("فشل الحفظ", true);
+        }).then(function () { btn.disabled = false; });
+      }
+      function exportNoorDay() {
+        var day = state.noorDate, btn = $("exportNoorBtn");
+        btn.disabled = true;
+        api("noor_marks?select=student_name,section,status&day=eq." + day + "&status=eq." + encodeURIComponent("غايب") + "&limit=2000")
+          .then(function (rows) {
+            rows = rows || [];
+            var out = [["اسم الطالب", "الصف والشعبة"]];
+            rows.slice().sort(function (a, b) { return (a.section + a.student_name).localeCompare(b.section + b.student_name, "ar"); })
+              .forEach(function (r) { out.push([r.student_name, r.section]); });
+            if (out.length === 1) out.push(["لا يوجد طلاب غائبون في رصد نور لهذا اليوم", "—"]);
+            var blob = buildXlsxBlob([
+              { name: "غياب اليوم — نور", rows: [["ثانوية منارات المجد الأهلية — غياب اليوم (رصد نور)"], ["التاريخ", day], ["عدد الغائبين", String(rows.length)]], colWidths: [30, 30] },
+              { name: "الغائبون", rows: out, colWidths: [38, 26] }
+            ]);
+            downloadBlob(blob, "غياب-نور-" + day + ".xlsx");
+            toast("تم تنزيل ملف غياب نور");
+          })
+          .catch(function () { toast("تعذّر قراءة رصد نور", true); })
+          .then(function () { btn.disabled = false; });
       }
 
       /* ================= My attendance (teacher sees ONLY his own record) ================= */
