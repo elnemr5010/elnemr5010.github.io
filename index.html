@@ -1747,6 +1747,7 @@
           '<button type="button" class="btn btn-green" id="exportNoorBtn" style="min-height:3rem">تصدير غياب اليوم كله لنور (Excel)</button>' +
           '<button type="button" class="btn btn-green" id="exportNoorPeriodsBtn" style="min-height:3rem">تصدير غياب كل حصة — كل الشعب (Excel)</button>' +
           '<button type="button" class="btn btn-ghost" id="exportNoorPdfBtn" style="min-height:3rem">📤 غياب نور PDF ملوّن — كل الشعب</button>' +
+          '<button type="button" class="btn btn-ghost" id="exportNoorAllDayBtn" style="min-height:3rem">📄 الغائبون طوال اليوم PDF ملوّن</button>' +
           '<span class="save-msg" id="noorMsg"></span></div>';
         body.innerHTML = html;
         updateNoorCount();
@@ -1769,6 +1770,7 @@
         $("exportNoorBtn").addEventListener("click", exportNoorDay);
         $("exportNoorPeriodsBtn").addEventListener("click", exportNoorByPeriod);
         $("exportNoorPdfBtn").addEventListener("click", exportNoorPdf);
+        $("exportNoorAllDayBtn").addEventListener("click", exportNoorAllDayPdf);
       }
       function updateNoorCount() {
         var el = $("noorCount");
@@ -1932,6 +1934,58 @@
         }).catch(function () {
           toast("تعذّر تجهيز الـPDF — حاول مجددًا", true);
         }).then(function () { btn.disabled = false; });
+      }
+
+      /* Colored PDF of the students absent in EVERY period marked that day (per section:
+         absent in the whole-day sheet, or absent in each period that has any marking for
+         his section). Silent download like the other Noor PDF. (2026-12-01) */
+      function exportNoorAllDayPdf() {
+        var day = state.noorDate, btn = $("exportNoorAllDayBtn");
+        btn.disabled = true;
+        toast("جاري تجهيز الـPDF…");
+        api("noor_marks?select=student_name,section,period,status&day=eq." + day + "&limit=10000")
+          .then(function (rows) {
+            rows = rows || [];
+            var bySec = {};
+            rows.forEach(function (r) { (bySec[r.section] = bySec[r.section] || []).push(r); });
+            var out = [];
+            Object.keys(bySec).forEach(function (sec) {
+              var list = bySec[sec];
+              var periodSet = {}, mark = {}, students = {};
+              list.forEach(function (r) {
+                var p = r.period || 0;
+                periodSet[p] = true;
+                mark[r.student_name + "|" + p] = r.status;
+                students[r.student_name] = true;
+              });
+              var realPeriods = Object.keys(periodSet).map(Number).filter(function (p) { return p !== 0; });
+              Object.keys(students).forEach(function (name) {
+                if (mark[name + "|0"] === "غايب") { out.push({ name: name, section: sec }); return; }
+                if (realPeriods.length && realPeriods.every(function (p) { return mark[name + "|" + p] === "غايب"; })) {
+                  out.push({ name: name, section: sec });
+                }
+              });
+            });
+            out.sort(function (a, b) { return (a.section + a.name).localeCompare(b.section + b.name, "ar"); });
+            var chips = [{ text: "📅 " + fmtDay(day) }, { text: "رصد نور: " + state.user.name }, { text: "غائب في كل الحصص المرصودة" }, { text: "عدد الطلاب: " + out.length, hot: true }];
+            return reportPdfBlob({
+              badge: "رصد نور",
+              title: "الغائبون طوال اليوم — جميع الشعب",
+              chips: chips,
+              rows: out,
+              names: [],
+              emptyText: "لا يوجد طلاب غائبون في كل الحصص المرصودة لهذا اليوم"
+            }).then(function (blob) {
+              var url = URL.createObjectURL(blob);
+              var a = document.createElement("a");
+              a.href = url; a.download = "غائبون-طوال-اليوم-نور-" + day + ".pdf";
+              document.body.appendChild(a); a.click(); a.remove();
+              setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+              toast("تم تنزيل PDF الغائبين طوال اليوم");
+            });
+          })
+          .catch(function () { toast("تعذّر تجهيز الـPDF — حاول مجددًا", true); })
+          .then(function () { btn.disabled = false; });
       }
 
       /* ================= My attendance (teacher sees ONLY his own record) ================= */
