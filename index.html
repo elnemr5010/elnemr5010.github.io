@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 30 نوفمبر 2026 — تحديث مشاركة الـPDF</div></footer>
+        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 1 ديسمبر 2026 — تذكّر تسجيل الدخول</div></footer>
       </div>
     </div>
 
@@ -528,6 +528,20 @@
         seedIfEmpty().then(loadAll).then(function () {
           $("overlay").classList.add("hidden");
           buildLoginNames();
+          /* Remembered login (user request 2026-12-01): if this device saved a login and
+             the account still exists with the SAME password, enter directly without the
+             login form. A password changed by the admin invalidates the saved login. */
+          var saved = null;
+          try { saved = JSON.parse(localStorage.getItem("manarat_saved_user") || "null"); } catch (e) { saved = null; }
+          if (saved) {
+            var sp = state.people.filter(function (p) { return p.id === saved.id; })[0];
+            if (sp && String(sp.password) === String(saved.pw)) {
+              state.user = sp;
+              enterApp();
+              return;
+            }
+            try { localStorage.removeItem("manarat_saved_user"); } catch (e) {}
+          }
           $("loginView").style.display = "flex";
         }).catch(function (err) {
           console.error(err);
@@ -559,9 +573,11 @@
         err.classList.remove("show");
         $("loginPass").value = "";
         state.user = person;
+        try { localStorage.setItem("manarat_saved_user", JSON.stringify({ id: person.id, pw: String(person.password) })); } catch (e) {}
         enterApp();
       });
       $("logoutBtn").addEventListener("click", function () {
+        try { localStorage.removeItem("manarat_saved_user"); } catch (e) {}
         state.user = null;
         state.tab = "students";
         $("appView").classList.remove("show");
