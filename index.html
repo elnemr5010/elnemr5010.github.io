@@ -2361,8 +2361,8 @@
           rows.push(["اسم الطالب", "الشعبة", "غاب في", "حضر في"]);
           vis.forEach(function (u) { rows.push([u.name, u.section, u.absLabels.join("، "), u.preLabels.join("، ")]); });
         } else {
-          rows.push(["اسم الطالب", "الشعبة", "عدد الحصص المرصودة"]);
-          vis.forEach(function (u) { rows.push([u.name, u.section, String(u.total)]); });
+          rows.push(["اسم الطالب", "الشعبة"]);
+          vis.forEach(function (u) { rows.push([u.name, u.section]); });
         }
         var blob = buildXlsxBlob([{ name: SD_TITLES[key].slice(0, 28), rows: rows, colWidths: [38, 30, 46, 46] }]);
         downloadBlob(blob, "كشف-" + SD_TITLES[key] + "-" + day + ".xlsx");
@@ -2435,6 +2435,12 @@
             ctx.fillStyle = "#ffffff"; ctx.textAlign = "right";
             ctx.font = "700 28px Cairo, sans-serif";
             ctx.fillText(g.section, W - M - 18, y + 36);
+            var unitSet = {};
+            g.arr.forEach(function (u) { Object.keys(u.items || {}).forEach(function (k) { unitSet[k] = true; }); });
+            var secW = ctx.measureText(g.section).width;
+            ctx.font = "400 22px Cairo, sans-serif"; ctx.fillStyle = "rgba(255,255,255,.88)";
+            ctx.fillText("— " + Object.keys(unitSet).length + " حصص مرصودة", W - M - 18 - secW - 14, y + 36);
+            ctx.fillStyle = "#ffffff";
             ctx.textAlign = "left"; ctx.font = "400 24px Cairo, sans-serif";
             ctx.fillText(g.arr.length + " طالب", M + 18, y + 36);
             y += 68;
@@ -2450,9 +2456,6 @@
                 ctx.fillText(num, W - M - 10, y + 26);
                 var nameX = W - M - 10 - numW - 12;
                 ctx.fillText(u.name, nameX, y + 26);
-                var nameStart = nameX - ctx.measureText(u.name).width;
-                ctx.fillStyle = "#5a6a7a"; ctx.font = "400 23px Cairo, sans-serif";
-                ctx.fillText(u.total + " حصص مرصودة", nameStart - 14, y + 26);
                 y += 46;
               } else {
                 ctx.font = "400 24px Cairo, sans-serif";
