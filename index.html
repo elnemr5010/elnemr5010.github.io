@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 3 ديسمبر 2026 — كشوف اليوم المدرسي الملوّنة للإدارة</div></footer>
+        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 3 ديسمبر 2026 — كشوف الإدارة: التقرير الموحّد وتنبيه الغياب المتكرر ورصد الحصص</div></footer>
       </div>
     </div>
 
@@ -2165,7 +2165,9 @@
          Admins download each list as a colored PDF (share) or an Excel file, computed
          from every teacher's recorded lessons for the chosen day. A teacher's
          day-sheet (subject_marks) counts as one unit for students he has no
-         per-lesson marks for that day. */
+         per-lesson marks for that day. Extras: one combined PDF report, a
+         repeat-absence flag (absent-all on the previous school day too), and a
+         scheduled-vs-recorded lessons coverage card. */
       var SD_TITLES = { absent: "الغائبون في كل الحصص", allabs: "كل الغائبين (تصفية)", partial: "الحضور الجزئي", present: "الحاضرون في كل الحصص" };
       var SD_SUB = {
         absent: "غابوا في جميع الحصص المرصودة لهم من كل المعلمين",
@@ -2173,6 +2175,12 @@
         partial: "حضروا بعض الحصص وغابوا عن بعضها — مع بيان الحصص التي غابوها والتي حضروها",
         present: "حضروا جميع الحصص المرصودة لهم من كل المعلمين"
       };
+      function sdPrevSchoolDay(dayStr) {
+        var d = new Date(dayStr + "T12:00:00");
+        do { d.setDate(d.getDate() - 1); } while (d.getDay() === 5 || d.getDay() === 6);
+        var m = ("0" + (d.getMonth() + 1)).slice(-2), dd = ("0" + d.getDate()).slice(-2);
+        return d.getFullYear() + "-" + m + "-" + dd;
+      }
       function renderSchoolDay() {
         if (!state.sdDate) state.sdDate = todayStr();
         $("tabContent").innerHTML = '<div class="card"><h2>📋 كشوف اليوم المدرسي — ملفات للإدارة</h2>' +
@@ -2188,15 +2196,33 @@
         $("sdDate").addEventListener("change", function () { state.sdDate = this.value; renderSchoolDay(); });
         $("sdSecFilter").addEventListener("change", function () { state.sdSection = this.value; paintSchoolDay(); });
         var day = state.sdDate;
+        var prev = sdPrevSchoolDay(day);
+        state.sdPrevDay = prev;
+        state.sdPrevAbsent = null;
         api("lesson_marks?select=student_name,section,teacher_name,period,subject,status&day=eq." + day + "&limit=5000")
           .then(function (lm) {
             state.sdLessons = lm || [];
             return api("subject_marks?select=student_name,section,teacher_name,status&day=eq." + day + "&limit=5000");
           })
-          .then(function (sm) { state.sdSubjects = sm || []; paintSchoolDay(); })
-          .catch(function () { var b = $("sdBody"); if (b) b.innerHTML = '<p class="msg err">تعذّر تحميل البيانات — حاول مجددًا</p>'; });
+          .then(function (sm) {
+            state.sdSubjects = sm || [];
+            paintSchoolDay();
+            return api("lesson_marks?select=student_name,section,teacher_name,period,subject,status&day=eq." + prev + "&limit=5000");
+          })
+          .then(function (plm) {
+            return api("subject_marks?select=student_name,section,teacher_name,status&day=eq." + prev + "&limit=5000")
+              .then(function (psm) { return { lm: plm || [], sm: psm || [] }; });
+          })
+          .then(function (p) {
+            var pl = sdListsFrom(p.lm, p.sm);
+            var set = {};
+            pl.absent.forEach(function (u) { set[u.section + "|" + u.name] = true; });
+            state.sdPrevAbsent = set;
+            paintSchoolDay();
+          })
+          .catch(function () { var b = $("sdBody"); if (b && !state.sdListsCache) b.innerHTML = '<p class="msg err">تعذّر تحميل البيانات — حاول مجددًا</p>'; });
       }
-      function schoolDayLists() {
+      function sdListsFrom(lmRows, smRows) {
         var units = {};
         function add(sec, name, key, label, status) {
           var k = sec + "|" + name;
@@ -2205,12 +2231,12 @@
           else if (status === "غايب") units[k].items[key].status = "غايب";
         }
         var lessonTeachers = {};
-        (state.sdLessons || []).forEach(function (r) {
+        (lmRows || []).forEach(function (r) {
           add(r.section, r.student_name, "L|" + r.teacher_name + "|" + r.period,
             "حصة " + r.period + (r.subject ? " " + r.subject : "") + " (" + r.teacher_name + ")", r.status);
           lessonTeachers[r.teacher_name + "|" + r.student_name] = true;
         });
-        (state.sdSubjects || []).forEach(function (r) {
+        (smRows || []).forEach(function (r) {
           if (lessonTeachers[r.teacher_name + "|" + r.student_name]) return;
           add(r.section, r.student_name, "D|" + r.teacher_name, "تحضير يومي (" + r.teacher_name + ")", r.status);
         });
@@ -2237,9 +2263,39 @@
         });
         return lists;
       }
+      function schoolDayLists() { return sdListsFrom(state.sdLessons, state.sdSubjects); }
       function sdFiltered(key) {
         var lists = state.sdListsCache || { absent: [], allabs: [], partial: [], present: [] };
         return (lists[key] || []).filter(function (u) { return !state.sdSection || u.section === state.sdSection; });
+      }
+      function sdRepeatCount() {
+        if (!state.sdPrevAbsent || !state.sdListsCache) return 0;
+        return state.sdListsCache.absent.filter(function (u) { return state.sdPrevAbsent[u.section + "|" + u.name]; }).length;
+      }
+      function sdPending() {
+        var w = weekdayIdx(state.sdDate);
+        if (w < 0) return null;
+        var recorded = {}, lt = {};
+        (state.sdLessons || []).forEach(function (r) {
+          recorded[r.teacher_name + "|" + r.period + "|" + r.section] = true;
+          lt[r.teacher_name + "|" + r.student_name] = true;
+        });
+        var dsSec = {};
+        (state.sdSubjects || []).forEach(function (r) {
+          if (lt[r.teacher_name + "|" + r.student_name]) return;
+          (dsSec[r.teacher_name] = dsSec[r.teacher_name] || {})[r.section] = true;
+        });
+        var total = 0, done = 0, pend = {};
+        Object.keys(SCHEDULE).forEach(function (t) {
+          SCHEDULE[t].forEach(function (L) {
+            if (L[0] !== w) return;
+            total++;
+            if (recorded[t + "|" + L[1] + "|" + L[2]]) { done++; return; }
+            if (dsSec[t] && dsSec[t][L[2]]) { done++; return; }
+            pend[t] = (pend[t] || 0) + 1;
+          });
+        });
+        return { total: total, done: done, pend: pend };
       }
       function paintSchoolDay() {
         var body = $("sdBody");
@@ -2257,8 +2313,26 @@
           '<span class="pr-chip">حضور جزئي: ' + lists.partial.length + '</span>' +
           '<span class="pr-chip p">حاضرون كل الحصص: ' + lists.present.length + '</span>' +
           '<span class="pr-chip">طلاب لهم حصص مرصودة: ' + covered + ' من ' + state.students.length + '</span></div>';
+        html += '<div style="margin-bottom:.8rem"><button type="button" class="btn btn-primary" id="sdAllBtn" style="width:100%">📤 تقرير اليوم الكامل — الثلاثة كشوف في ملف PDF واحد ملوّن</button></div>';
+        var pd = sdPending();
+        if (pd && pd.total) {
+          var pnames = Object.keys(pd.pend).sort(function (a, b) { return pd.pend[b] - pd.pend[a]; });
+          html += '<div style="border:1px solid var(--border,#e5e7eb);border-radius:10px;padding:.7rem .95rem;margin-bottom:.8rem;background:var(--surface-muted,#f8fafc)">' +
+            '<b>📚 رصد حصص اليوم:</b> اترصد <b>' + pd.done + '</b> من <b>' + pd.total + '</b> حصة مجدولة' +
+            (pnames.length
+              ? '<div style="margin-top:.45rem;display:flex;gap:.4rem;flex-wrap:wrap">' + pnames.map(function (t) {
+                  return '<span class="pr-chip">⏳ ' + esc(t) + ': ' + pd.pend[t] + ' حصص لسه</span>';
+                }).join("") + '</div><p class="muted small" style="margin:.4rem 0 0">الحصص اللي لسه مترصدتش مش بتدخل في الكشوف إلا بعد رصدها.</p>'
+              : ' — <b style="color:#1e7d32">كل الحصص اترصدت ✅</b>') +
+            '</div>';
+        }
         ["absent", "allabs", "partial", "present"].forEach(function (kk) {
           var n = sdFiltered(kk).length;
+          var extra = "";
+          if (kk === "absent") {
+            var rc = sdRepeatCount();
+            if (rc > 0) extra = '<p class="small" style="margin:.35rem 0 0;color:#b45309">⚠️ منهم <b>' + rc + '</b> طالب غائبون لليوم الثاني على التوالي (غابوا في ' + esc(fmtDay(state.sdPrevDay)) + ' أيضًا) — عليهم علامة «غائب أمس أيضًا» داخل الـPDF.</p>';
+          }
           html += '<div style="border:1px solid var(--border,#e5e7eb);border-radius:10px;padding:.8rem .95rem;margin-bottom:.6rem">' +
             '<div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap">' +
             '<b style="font-size:1.02rem">' + SD_TITLES[kk] + '</b>' +
@@ -2267,9 +2341,11 @@
             '<button type="button" class="btn btn-primary btn-sm" data-sd-pdf="' + kk + '"' + (n ? "" : " disabled") + '>📤 PDF ملوّن ومشاركة</button>' +
             '<button type="button" class="btn btn-green btn-sm" data-sd-xlsx="' + kk + '"' + (n ? "" : " disabled") + '>⬇ تنزيل Excel</button>' +
             '</span></div>' +
-            '<p class="muted small" style="margin:.35rem 0 0">' + SD_SUB[kk] + '</p></div>';
+            '<p class="muted small" style="margin:.35rem 0 0">' + SD_SUB[kk] + '</p>' + extra + '</div>';
         });
         body.innerHTML = html;
+        var allBtn = $("sdAllBtn");
+        if (allBtn) allBtn.addEventListener("click", exportSchoolDayAll);
         Array.prototype.forEach.call(body.querySelectorAll("[data-sd-pdf]"), function (b) {
           b.addEventListener("click", function () { exportSchoolDayPdf(b.getAttribute("data-sd-pdf")); });
         });
@@ -2284,6 +2360,11 @@
         if (key === "partial" || key === "allabs") {
           rows.push(["اسم الطالب", "الشعبة", "غاب في", "حضر في"]);
           vis.forEach(function (u) { rows.push([u.name, u.section, u.absLabels.join("، "), u.preLabels.join("، ")]); });
+        } else if (key === "absent") {
+          rows.push(["اسم الطالب", "الشعبة", "عدد الحصص المرصودة", "غائب أمس أيضًا"]);
+          vis.forEach(function (u) {
+            rows.push([u.name, u.section, String(u.total), (state.sdPrevAbsent && state.sdPrevAbsent[u.section + "|" + u.name]) ? "نعم" : ""]);
+          });
         } else {
           rows.push(["اسم الطالب", "الشعبة", "عدد الحصص المرصودة"]);
           vis.forEach(function (u) { rows.push([u.name, u.section, String(u.total)]); });
@@ -2292,7 +2373,7 @@
         downloadBlob(blob, "كشف-" + SD_TITLES[key] + "-" + day + ".xlsx");
         toast("تم تنزيل الكشف (Excel)");
       }
-      /* ---- Colored PDF for the school-day lists (pro design, drawn on canvas) ---- */
+      /* ---- Colored PDFs for the school-day lists (pro design, drawn on canvas) ---- */
       var SD_BAND = { "الأول": "#1f7a6d", "الثاني": "#2f5d8a", "الثالث": "#6c4a9e" };
       function sdBandColor(sec) { return SD_BAND[String(sec || "").split(" ")[0]] || "#16283F"; }
       function sdWrapLabels(ctx, prefix, labels, maxW) {
@@ -2305,7 +2386,7 @@
         lines.push(cur);
         return lines;
       }
-      function sdColorPdfBlob(key, list, day) {
+      function sdBuildPages(key, list, day) {
         var W = 1190, H = 1684, M = 64;
         var groups = [];
         SECTIONS.forEach(function (sec) {
@@ -2366,9 +2447,25 @@
               if (!detailed) {
                 need(46);
                 if (idx % 2 === 0) { ctx.fillStyle = "#f4f7fa"; ctx.fillRect(M, y - 6, W - 2 * M, 44); }
-                ctx.fillStyle = "#1c2733"; ctx.textAlign = "right";
+                ctx.textAlign = "right";
                 ctx.font = "400 27px Cairo, sans-serif";
-                ctx.fillText((idx + 1) + ". " + u.name, W - M - 10, y + 26);
+                var nm = (idx + 1) + ". " + u.name;
+                if (key === "absent" && state.sdPrevAbsent && state.sdPrevAbsent[u.section + "|" + u.name]) {
+                  var nw = ctx.measureText(nm).width;
+                  var bt = "غائب أمس أيضًا";
+                  ctx.font = "700 21px Cairo, sans-serif";
+                  var bw2 = ctx.measureText(bt).width + 26;
+                  var bx = W - M - 10 - nw - bw2 - 16;
+                  if (bx > M + 200) {
+                    ctx.fillStyle = "#f59e0b"; rr(ctx, bx, y + 1, bw2, 32, 16); ctx.fill();
+                    ctx.fillStyle = "#ffffff"; ctx.textAlign = "center";
+                    ctx.fillText(bt, bx + bw2 / 2, y + 24);
+                    ctx.textAlign = "right";
+                  }
+                  ctx.font = "400 27px Cairo, sans-serif";
+                }
+                ctx.fillStyle = "#1c2733";
+                ctx.fillText(nm, W - M - 10, y + 26);
                 ctx.textAlign = "left"; ctx.fillStyle = "#5a6a7a"; ctx.font = "400 23px Cairo, sans-serif";
                 ctx.fillText(u.total + " حصص مرصودة", M + 10, y + 26);
                 y += 46;
@@ -2398,13 +2495,23 @@
             });
             y += 14;
           });
-          pages.forEach(function (cv, i) {
-            var c2 = cv.getContext("2d");
-            c2.fillStyle = "#8a94a0"; c2.font = "400 21px Cairo, sans-serif"; c2.textAlign = "center";
-            c2.fillText("ثانوية منارات المجد الأهلية — نظام الحضور والغياب" + (pages.length > 1 ? " — صفحة " + (i + 1) + " من " + pages.length : ""), W / 2, H - 40);
-          });
-          return Promise.all(pages.map(canvasJpeg)).then(function (imgs) { return imagesPdfBlob(imgs); });
+          return pages;
         });
+      }
+      function sdStampFooters(pages) {
+        var W = 1190, H = 1684;
+        pages.forEach(function (cv, i) {
+          var c2 = cv.getContext("2d");
+          c2.fillStyle = "#8a94a0"; c2.font = "400 21px Cairo, sans-serif"; c2.textAlign = "center";
+          c2.fillText("ثانوية منارات المجد الأهلية — نظام الحضور والغياب" + (pages.length > 1 ? " — صفحة " + (i + 1) + " من " + pages.length : ""), W / 2, H - 40);
+        });
+      }
+      function sdPagesToPdf(pages) {
+        sdStampFooters(pages);
+        return Promise.all(pages.map(canvasJpeg)).then(function (imgs) { return imagesPdfBlob(imgs); });
+      }
+      function sdColorPdfBlob(key, list, day) {
+        return sdBuildPages(key, list, day).then(function (pages) { return sdPagesToPdf(pages); });
       }
       function exportSchoolDayPdf(key) {
         var day = state.sdDate;
@@ -2414,6 +2521,116 @@
         sdColorPdfBlob(key, vis, day)
           .then(function (blob) { return sharePdfBlob(blob, "كشف " + SD_TITLES[key] + " " + day + ".pdf", SD_TITLES[key] + " — " + day); })
           .catch(function () { toast("تعذّر تجهيز الـPDF — حاول مجددًا", true); });
+      }
+      /* ---- Combined day report: summary page + the three lists in one PDF ---- */
+      function sdSummaryCanvas(fl, day) {
+        var W = 1190, H = 1684, M = 64;
+        var canvas = document.createElement("canvas");
+        canvas.width = W; canvas.height = H;
+        var ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = "#16283F"; ctx.fillRect(0, 0, W, 168);
+        ctx.fillStyle = "#C9A45C"; ctx.fillRect(0, 168, W, 8);
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#ffffff"; ctx.font = "700 44px Cairo, sans-serif";
+        ctx.fillText("ثانوية منارات المجد الأهلية", W - M, 74);
+        ctx.font = "400 27px Cairo, sans-serif"; ctx.fillStyle = "#d8c690";
+        ctx.fillText("تقرير اليوم المدرسي الشامل — " + fmtDay(day), W - M, 126);
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#ffffff"; ctx.font = "700 30px Cairo, sans-serif";
+        var covered = fl.absent.length + fl.partial.length + fl.present.length;
+        ctx.fillText(covered + " طالب مشمول", M, 74);
+        ctx.fillStyle = "#d8c690"; ctx.font = "400 24px Cairo, sans-serif";
+        ctx.fillText(day, M, 126);
+        var y = 240;
+        var boxes = [
+          { t: "غائبون في كل الحصص", n: fl.absent.length, c: "#b3261e", bg: "#fdecec" },
+          { t: "حضور جزئي", n: fl.partial.length, c: "#b45309", bg: "#fdf3e3" },
+          { t: "حاضرون في كل الحصص", n: fl.present.length, c: "#1e7d32", bg: "#e7f5e9" }
+        ];
+        var bw = (W - 2 * M - 2 * 24) / 3;
+        boxes.forEach(function (b, i) {
+          var x = W - M - (i + 1) * bw - i * 24;
+          ctx.fillStyle = b.bg; rr(ctx, x, y, bw, 128, 14); ctx.fill();
+          ctx.strokeStyle = b.c; ctx.lineWidth = 2; rr(ctx, x, y, bw, 128, 14); ctx.stroke();
+          ctx.fillStyle = b.c; ctx.textAlign = "center";
+          ctx.font = "700 54px Cairo, sans-serif";
+          ctx.fillText(String(b.n), x + bw / 2, y + 62);
+          ctx.font = "700 25px Cairo, sans-serif";
+          ctx.fillText(b.t, x + bw / 2, y + 106);
+        });
+        y += 168;
+        var rc = 0;
+        if (state.sdPrevAbsent) rc = fl.absent.filter(function (u) { return state.sdPrevAbsent[u.section + "|" + u.name]; }).length;
+        if (rc > 0) {
+          ctx.fillStyle = "#b45309"; ctx.textAlign = "right";
+          ctx.font = "700 26px Cairo, sans-serif";
+          ctx.fillText("⚠️ تنبيه: " + rc + " طالب غائبون لليوم الثاني على التوالي (عليهم علامة «غائب أمس أيضًا» في كشف الغائبين).", W - M, y + 10);
+          y += 52;
+        }
+        var pd = sdPending();
+        if (pd && pd.total) {
+          ctx.fillStyle = "#33475c"; ctx.textAlign = "right";
+          ctx.font = "400 26px Cairo, sans-serif";
+          ctx.fillText("رصد الحصص: اترصد " + pd.done + " من " + pd.total + " حصة مجدولة في هذا اليوم.", W - M, y + 10);
+          y += 52;
+        }
+        y += 8;
+        function cnt(list, sec) { return list.filter(function (u) { return u.section === sec; }).length; }
+        var cols = [W - M, W - M - 400, W - M - 580, W - M - 760, M];
+        ctx.fillStyle = "#16283F"; rr(ctx, M, y, W - 2 * M, 56, 10); ctx.fill();
+        ctx.fillStyle = "#ffffff"; ctx.font = "700 25px Cairo, sans-serif";
+        ctx.textAlign = "right"; ctx.fillText("الشعبة", cols[0] - 16, y + 38);
+        ctx.textAlign = "center";
+        ctx.fillText("غائب كل الحصص", 636, y + 38);
+        ctx.fillText("حضور جزئي", 456, y + 38);
+        ctx.fillText("حاضر كل الحصص", 276, y + 38);
+        ctx.fillText("المشمولون", 125, y + 38);
+        y += 56;
+        SECTIONS.forEach(function (sec, i) {
+          var a = cnt(fl.absent, sec), p = cnt(fl.partial, sec), pr = cnt(fl.present, sec);
+          if (i % 2 === 0) { ctx.fillStyle = "#f4f7fa"; ctx.fillRect(M, y, W - 2 * M, 50); }
+          ctx.fillStyle = sdBandColor(sec); ctx.fillRect(W - M - 8, y + 8, 6, 34);
+          ctx.fillStyle = "#1c2733"; ctx.font = "400 25px Cairo, sans-serif";
+          ctx.textAlign = "right"; ctx.fillText(sec, cols[0] - 16, y + 34);
+          ctx.textAlign = "center";
+          ctx.fillText(String(a), 636, y + 34);
+          ctx.fillText(String(p), 456, y + 34);
+          ctx.fillText(String(pr), 276, y + 34);
+          ctx.fillText(String(a + p + pr), 125, y + 34);
+          y += 50;
+        });
+        ctx.fillStyle = "#fdf6e0"; ctx.fillRect(M, y, W - 2 * M, 54);
+        ctx.fillStyle = "#16283F"; ctx.font = "700 26px Cairo, sans-serif";
+        ctx.textAlign = "right"; ctx.fillText("الإجمالي", cols[0] - 16, y + 37);
+        ctx.textAlign = "center";
+        ctx.fillText(String(fl.absent.length), 636, y + 37);
+        ctx.fillText(String(fl.partial.length), 456, y + 37);
+        ctx.fillText(String(fl.present.length), 276, y + 37);
+        ctx.fillText(String(covered), 125, y + 37);
+        y += 90;
+        ctx.fillStyle = "#5a6a7a"; ctx.font = "400 23px Cairo, sans-serif"; ctx.textAlign = "right";
+        ctx.fillText("يلي هذا الملخص الكشوف الثلاثة بالتفصيل: الغائبون في كل الحصص، ثم الحضور الجزئي، ثم الحاضرون في كل الحصص.", W - M, y);
+        return canvas;
+      }
+      function exportSchoolDayAll() {
+        var day = state.sdDate;
+        var fl = { absent: sdFiltered("absent"), partial: sdFiltered("partial"), present: sdFiltered("present") };
+        if (!fl.absent.length && !fl.partial.length && !fl.present.length) { toast("لا توجد بيانات في اليوم ده", true); return; }
+        toast("جاري تجهيز تقرير اليوم الكامل…");
+        var fontsReady = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
+        fontsReady
+          .then(function () { return sdBuildPages("absent", fl.absent, day); })
+          .then(function (pa) {
+            return sdBuildPages("partial", fl.partial, day).then(function (pp) {
+              return sdBuildPages("present", fl.present, day).then(function (pr) {
+                return [sdSummaryCanvas(fl, day)].concat(pa, pp, pr);
+              });
+            });
+          })
+          .then(function (pages) { return sdPagesToPdf(pages); })
+          .then(function (blob) { return sharePdfBlob(blob, "تقرير اليوم المدرسي " + day + ".pdf", "تقرير اليوم المدرسي — " + day); })
+          .catch(function () { toast("تعذّر تجهيز التقرير — حاول مجددًا", true); });
       }
 
       /* ================= Colored per-lesson absence PDF (real file, shared immediately) ================= */
