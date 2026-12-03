@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 3 ديسمبر 2026 — كشوف اليوم المدرسي للإدارة</div></footer>
+        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 3 ديسمبر 2026 — كشوف اليوم المدرسي وتصفية الغائبين للإدارة</div></footer>
       </div>
     </div>
 
@@ -2165,7 +2165,7 @@
          absent in all recorded lessons / partial / present in all recorded lessons.
          A teacher's day-sheet (subject_marks) counts as one unit for students he has
          no per-lesson marks for that day. */
-      var SD_TITLES = { absent: "الغائبون في كل الحصص", partial: "الحضور الجزئي", present: "الحاضرون في كل الحصص" };
+      var SD_TITLES = { absent: "الغائبون في كل الحصص", allabs: "كل الغائبين", partial: "الحضور الجزئي", present: "الحاضرون في كل الحصص" };
       function renderSchoolDay() {
         if (!state.sdDate) state.sdDate = todayStr();
         if (!state.sdList) state.sdList = "absent";
@@ -2215,10 +2215,13 @@
           else if (nAbs > 0) lists.partial.push(u);
           else if (items.length) lists.present.push(u);
         });
-        ["absent", "partial", "present"].forEach(function (kk) {
+        lists.allabs = lists.absent.concat(lists.partial);
+        ["absent", "partial", "present", "allabs"].forEach(function (kk) {
           lists[kk].sort(function (a, b) {
             var si = SECTIONS.indexOf(a.section) - SECTIONS.indexOf(b.section);
-            return si !== 0 ? si : a.name.localeCompare(b.name, "ar");
+            if (si !== 0) return si;
+            if (kk === "allabs" && b.nAbs !== a.nAbs) return b.nAbs - a.nAbs;
+            return a.name.localeCompare(b.name, "ar");
           });
         });
         return lists;
@@ -2234,32 +2237,39 @@
           return;
         }
         var cur = state.sdList || "absent";
-        var titles = { absent: "الغائبون في كل الحصص المرصودة", partial: "الحضور الجزئي", present: "الحاضرون في كل الحصص المرصودة" };
+        var titles = { absent: "الغائبون في كل الحصص المرصودة", allabs: "🔍 تصفية: كل الغائبين", partial: "الحضور الجزئي", present: "الحاضرون في كل الحصص المرصودة" };
         var html = '<div class="toolbar" style="margin:.4rem 0 .8rem">' +
           '<span class="pr-chip a" style="font-size:.95rem">غائبون كل الحصص: ' + lists.absent.length + '</span>' +
           '<span class="pr-chip">حضور جزئي: ' + lists.partial.length + '</span>' +
           '<span class="pr-chip p">حاضرون كل الحصص: ' + lists.present.length + '</span>' +
           '<span class="pr-chip">طلاب لهم حصص مرصودة: ' + covered + ' من ' + state.students.length + '</span></div>';
         html += '<div class="toolbar" style="margin-bottom:.8rem">' +
-          ["absent", "partial", "present"].map(function (kk) {
+          ["absent", "allabs", "partial", "present"].map(function (kk) {
             return '<button type="button" class="tab-btn' + (cur === kk ? " active" : "") + '" data-sdlist="' + kk + '">' + titles[kk] + ' (' + lists[kk].length + ')</button>';
           }).join("") + '</div>';
         html += '<div class="toolbar" style="margin-bottom:.8rem">' +
           '<button type="button" class="btn btn-green btn-sm" id="sdExcel">⬇ تصدير الكشف الحالي Excel</button>' +
-          '<button type="button" class="btn btn-ghost btn-sm" id="sdPdf">📤 تصدير الكشف الحالي PDF ومشاركة</button></div>';
+          '<button type="button" class="btn btn-ghost btn-sm" id="sdPdf">📤 تصدير الكشف الحالي PDF ومشاركة</button>' +
+          '<label class="small muted" for="sdSecFilter">تصفية حسب الشعبة:</label>' +
+          '<select id="sdSecFilter">' + [""].concat(SECTIONS).map(function (s) {
+            return '<option value="' + esc(s) + '"' + ((state.sdSection || "") === s ? " selected" : "") + '>' + (s === "" ? "كل الشعب" : esc(s)) + '</option>';
+          }).join("") + '</select></div>';
+        var visList = lists[cur].filter(function (u) { return !state.sdSection || u.section === state.sdSection; });
+        state.sdVisible = visList;
         var bySec = {};
-        lists[cur].forEach(function (u) { (bySec[u.section] = bySec[u.section] || []).push(u); });
-        if (!lists[cur].length) html += '<p class="muted">لا يوجد طلاب في الكشف ده لليوم المختار.</p>';
+        visList.forEach(function (u) { (bySec[u.section] = bySec[u.section] || []).push(u); });
+        if (!visList.length) html += '<p class="muted">لا يوجد طلاب في الكشف ده لليوم المختار' + (state.sdSection ? " في الشعبة المختارة" : "") + '.</p>';
         SECTIONS.forEach(function (sec) {
           var arr = bySec[sec];
           if (!arr || !arr.length) return;
           html += '<div style="border:1px solid var(--border,#e5e7eb);border-radius:10px;padding:.7rem .9rem;margin-bottom:.6rem">' +
             '<div style="font-weight:800;margin-bottom:.35rem">' + esc(sec) + ' <span class="muted small">— ' + arr.length + ' طالب</span></div>';
           arr.forEach(function (u) {
-            if (cur === "partial") {
+            if (cur === "partial" || cur === "allabs") {
               html += '<div style="padding:.3rem 0;border-bottom:1px dashed var(--border,#e5e7eb)"><b>' + esc(u.name) + '</b>' +
+                ' <span class="pr-badge a">غاب ' + u.nAbs + ' من ' + u.total + ' حصص</span>' +
                 '<div class="small" style="margin-top:.15rem"><span style="color:#b3261e">غاب في: ' + esc(u.absLabels.join("، ")) + '</span></div>' +
-                '<div class="small"><span style="color:#1e7d32">حضر في: ' + esc(u.preLabels.join("، ")) + '</span></div></div>';
+                (u.preLabels.length ? '<div class="small"><span style="color:#1e7d32">حضر في: ' + esc(u.preLabels.join("، ")) + '</span></div>' : '') + '</div>';
             } else {
               html += '<span class="pr-badge ' + (cur === "absent" ? "a" : "p") + '" style="margin:0 0 .3rem .3rem">' + esc(u.name) + ' <span class="muted">(' + u.total + ' حصص)</span></span>';
             }
@@ -2270,6 +2280,8 @@
         Array.prototype.forEach.call(body.querySelectorAll("[data-sdlist]"), function (b) {
           b.addEventListener("click", function () { state.sdList = b.getAttribute("data-sdlist"); paintSchoolDay(); });
         });
+        var sf = $("sdSecFilter");
+        if (sf) sf.addEventListener("change", function () { state.sdSection = this.value; paintSchoolDay(); });
         var ex = $("sdExcel"); if (ex) ex.addEventListener("click", exportSchoolDayExcel);
         var pf = $("sdPdf"); if (pf) pf.addEventListener("click", exportSchoolDayPdf);
       }
@@ -2278,13 +2290,14 @@
         if (!lists) return;
         var cur = state.sdList || "absent";
         var day = state.sdDate;
-        var rows = [["ثانوية منارات المجد الأهلية — " + SD_TITLES[cur]], ["التاريخ", day], ["عدد الطلاب", String(lists[cur].length)], []];
-        if (cur === "partial") {
+        var vis = state.sdVisible || lists[cur];
+        var rows = [["ثانوية منارات المجد الأهلية — " + SD_TITLES[cur]], ["التاريخ", day], ["عدد الطلاب", String(vis.length)], []];
+        if (cur === "partial" || cur === "allabs") {
           rows.push(["اسم الطالب", "الشعبة", "غاب في", "حضر في"]);
-          lists[cur].forEach(function (u) { rows.push([u.name, u.section, u.absLabels.join("، "), u.preLabels.join("، ")]); });
+          vis.forEach(function (u) { rows.push([u.name, u.section, u.absLabels.join("، "), u.preLabels.join("، ")]); });
         } else {
           rows.push(["اسم الطالب", "الشعبة", "عدد الحصص المرصودة"]);
-          lists[cur].forEach(function (u) { rows.push([u.name, u.section, String(u.total)]); });
+          vis.forEach(function (u) { rows.push([u.name, u.section, String(u.total)]); });
         }
         var blob = buildXlsxBlob([{ name: SD_TITLES[cur], rows: rows, colWidths: [38, 30, 46, 46] }]);
         downloadBlob(blob, "كشف-" + SD_TITLES[cur] + "-" + day + ".xlsx");
@@ -2295,9 +2308,10 @@
         if (!lists) return;
         var cur = state.sdList || "absent";
         var day = state.sdDate;
-        var rows = lists[cur].map(function (u) { return { name: u.name, section: u.section }; });
+        var vis = state.sdVisible || lists[cur];
+        var rows = vis.map(function (u) { return { name: u.name, section: u.section }; });
         toast("جاري تجهيز الـPDF…");
-        var chips = [{ text: "📅 " + fmtDay(day) }, { text: "إجمالي الطلاب: " + lists[cur].length, hot: true }];
+        var chips = [{ text: "📅 " + fmtDay(day) }, { text: "إجمالي الطلاب: " + vis.length, hot: true }];
         reportPdfBlob({ badge: "كشف حضور", title: SD_TITLES[cur] + " — " + fmtDay(day), chips: chips, rows: rows, names: [], emptyText: "لا يوجد طلاب في هذا الكشف" })
           .then(function (blob) { return sharePdfBlob(blob, "كشف " + SD_TITLES[cur] + " " + day + ".pdf", SD_TITLES[cur] + " — " + day); })
           .catch(function () { toast("تعذّر تجهيز الـPDF — حاول مجددًا", true); });
