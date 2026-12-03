@@ -2444,10 +2444,13 @@
                 if (idx % 2 === 0) { ctx.fillStyle = "#f4f7fa"; ctx.fillRect(M, y - 6, W - 2 * M, 44); }
                 ctx.textAlign = "right";
                 ctx.font = "400 27px Cairo, sans-serif";
-                var nm = (idx + 1) + ". " + u.name;
-                var nameStart = W - M - 10 - ctx.measureText(nm).width;
+                var num = (idx + 1) + ".";
+                var numW = ctx.measureText(num).width;
                 ctx.fillStyle = "#1c2733";
-                ctx.fillText(nm, W - M - 10, y + 26);
+                ctx.fillText(num, W - M - 10, y + 26);
+                var nameX = W - M - 10 - numW - 12;
+                ctx.fillText(u.name, nameX, y + 26);
+                var nameStart = nameX - ctx.measureText(u.name).width;
                 ctx.fillStyle = "#5a6a7a"; ctx.font = "400 23px Cairo, sans-serif";
                 ctx.fillText(u.total + " حصص مرصودة", nameStart - 14, y + 26);
                 y += 46;
@@ -2460,8 +2463,11 @@
                 if (idx % 2 === 0) { ctx.fillStyle = "#f4f7fa"; rr(ctx, M, y - 4, W - 2 * M, blockH - 6, 8); ctx.fill(); }
                 ctx.fillStyle = "#1c2733"; ctx.textAlign = "right";
                 ctx.font = "700 27px Cairo, sans-serif";
-                ctx.fillText((idx + 1) + ". " + u.name, W - M - 10, y + 28);
-                var nmw = ctx.measureText((idx + 1) + ". " + u.name).width;
+                var num2 = (idx + 1) + ".";
+                var num2W = ctx.measureText(num2).width;
+                ctx.fillText(num2, W - M - 10, y + 28);
+                ctx.fillText(u.name, W - M - 10 - num2W - 12, y + 28);
+                var nmw = num2W + 12 + ctx.measureText(u.name).width;
                 var badge = "غاب " + u.nAbs + " من " + u.total;
                 ctx.font = "700 23px Cairo, sans-serif";
                 var bw = ctx.measureText(badge).width + 26;
