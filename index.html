@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 3 ديسمبر 2026 — كشوف الإدارة: التقرير الموحّد وتنبيه الغياب المتكرر ورصد الحصص</div></footer>
+        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 3 ديسمبر 2026 — كشوف اليوم المدرسي للإدارة: التقرير الموحّد ورصد الحصص</div></footer>
       </div>
     </div>
 
@@ -2331,7 +2331,7 @@
           var extra = "";
           if (kk === "absent") {
             var rc = sdRepeatCount();
-            if (rc > 0) extra = '<p class="small" style="margin:.35rem 0 0;color:#b45309">⚠️ منهم <b>' + rc + '</b> طالب غائبون لليوم الثاني على التوالي (غابوا في ' + esc(fmtDay(state.sdPrevDay)) + ' أيضًا) — عليهم علامة «غائب أمس أيضًا» داخل الـPDF.</p>';
+            if (rc > 0) extra = '<p class="small" style="margin:.35rem 0 0;color:#b45309">⚠️ منهم <b>' + rc + '</b> طالب غائبون لليوم الثاني على التوالي (غابوا في ' + esc(fmtDay(state.sdPrevDay)) + ' أيضًا).</p>';
           }
           html += '<div style="border:1px solid var(--border,#e5e7eb);border-radius:10px;padding:.8rem .95rem;margin-bottom:.6rem">' +
             '<div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap">' +
@@ -2360,11 +2360,6 @@
         if (key === "partial" || key === "allabs") {
           rows.push(["اسم الطالب", "الشعبة", "غاب في", "حضر في"]);
           vis.forEach(function (u) { rows.push([u.name, u.section, u.absLabels.join("، "), u.preLabels.join("، ")]); });
-        } else if (key === "absent") {
-          rows.push(["اسم الطالب", "الشعبة", "عدد الحصص المرصودة", "غائب أمس أيضًا"]);
-          vis.forEach(function (u) {
-            rows.push([u.name, u.section, String(u.total), (state.sdPrevAbsent && state.sdPrevAbsent[u.section + "|" + u.name]) ? "نعم" : ""]);
-          });
         } else {
           rows.push(["اسم الطالب", "الشعبة", "عدد الحصص المرصودة"]);
           vis.forEach(function (u) { rows.push([u.name, u.section, String(u.total)]); });
@@ -2450,24 +2445,11 @@
                 ctx.textAlign = "right";
                 ctx.font = "400 27px Cairo, sans-serif";
                 var nm = (idx + 1) + ". " + u.name;
-                if (key === "absent" && state.sdPrevAbsent && state.sdPrevAbsent[u.section + "|" + u.name]) {
-                  var nw = ctx.measureText(nm).width;
-                  var bt = "غائب أمس أيضًا";
-                  ctx.font = "700 21px Cairo, sans-serif";
-                  var bw2 = ctx.measureText(bt).width + 26;
-                  var bx = W - M - 10 - nw - bw2 - 16;
-                  if (bx > M + 200) {
-                    ctx.fillStyle = "#f59e0b"; rr(ctx, bx, y + 1, bw2, 32, 16); ctx.fill();
-                    ctx.fillStyle = "#ffffff"; ctx.textAlign = "center";
-                    ctx.fillText(bt, bx + bw2 / 2, y + 24);
-                    ctx.textAlign = "right";
-                  }
-                  ctx.font = "400 27px Cairo, sans-serif";
-                }
+                var nameStart = W - M - 10 - ctx.measureText(nm).width;
                 ctx.fillStyle = "#1c2733";
                 ctx.fillText(nm, W - M - 10, y + 26);
-                ctx.textAlign = "left"; ctx.fillStyle = "#5a6a7a"; ctx.font = "400 23px Cairo, sans-serif";
-                ctx.fillText(u.total + " حصص مرصودة", M + 10, y + 26);
+                ctx.fillStyle = "#5a6a7a"; ctx.font = "400 23px Cairo, sans-serif";
+                ctx.fillText(u.total + " حصص مرصودة", nameStart - 14, y + 26);
                 y += 46;
               } else {
                 ctx.font = "400 24px Cairo, sans-serif";
@@ -2479,12 +2461,15 @@
                 ctx.fillStyle = "#1c2733"; ctx.textAlign = "right";
                 ctx.font = "700 27px Cairo, sans-serif";
                 ctx.fillText((idx + 1) + ". " + u.name, W - M - 10, y + 28);
+                var nmw = ctx.measureText((idx + 1) + ". " + u.name).width;
                 var badge = "غاب " + u.nAbs + " من " + u.total;
                 ctx.font = "700 23px Cairo, sans-serif";
                 var bw = ctx.measureText(badge).width + 26;
-                ctx.fillStyle = "#fee2e2"; rr(ctx, M + 4, y + 2, bw, 34, 17); ctx.fill();
+                var bx2 = W - M - 10 - nmw - bw - 14;
+                if (bx2 < M + 4) bx2 = M + 4;
+                ctx.fillStyle = "#fee2e2"; rr(ctx, bx2, y + 2, bw, 34, 17); ctx.fill();
                 ctx.fillStyle = "#b3261e"; ctx.textAlign = "center";
-                ctx.fillText(badge, M + 4 + bw / 2, y + 27);
+                ctx.fillText(badge, bx2 + bw / 2, y + 27);
                 ctx.textAlign = "right";
                 y += 46;
                 ctx.font = "400 24px Cairo, sans-serif";
@@ -2560,14 +2545,6 @@
           ctx.fillText(b.t, x + bw / 2, y + 106);
         });
         y += 168;
-        var rc = 0;
-        if (state.sdPrevAbsent) rc = fl.absent.filter(function (u) { return state.sdPrevAbsent[u.section + "|" + u.name]; }).length;
-        if (rc > 0) {
-          ctx.fillStyle = "#b45309"; ctx.textAlign = "right";
-          ctx.font = "700 26px Cairo, sans-serif";
-          ctx.fillText("⚠️ تنبيه: " + rc + " طالب غائبون لليوم الثاني على التوالي (عليهم علامة «غائب أمس أيضًا» في كشف الغائبين).", W - M, y + 10);
-          y += 52;
-        }
         var pd = sdPending();
         if (pd && pd.total) {
           ctx.fillStyle = "#33475c"; ctx.textAlign = "right";
