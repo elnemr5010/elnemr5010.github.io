@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 4 ديسمبر 2026 — غياب الفصل بقى PDF -->
+        <!-- إصدار الموقع: 4 ديسمبر 2026 — كل التصديرات بقت PDF -->
       </div>
     </div>
 
@@ -1940,8 +1940,6 @@
         html += "</ul>";
         html += '<div class="save-bar">' +
           '<button type="button" class="btn btn-primary" id="saveNoor" style="min-height:3rem;padding-inline:1.6rem">' + (state.noorPeriod ? "حفظ رصد الحصة " + state.noorPeriod : "حفظ رصد اليوم كامل") + '</button>' +
-          '<button type="button" class="btn btn-green" id="exportNoorBtn" style="min-height:3rem">تصدير غياب اليوم كله لنور (Excel)</button>' +
-          '<button type="button" class="btn btn-green" id="exportNoorPeriodsBtn" style="min-height:3rem">تصدير غياب كل حصة — كل الشعب (Excel)</button>' +
           '<button type="button" class="btn btn-ghost" id="exportNoorPdfBtn" style="min-height:3rem">📤 غياب نور PDF ملوّن — كل الشعب</button>' +
           '<button type="button" class="btn btn-ghost" id="exportNoorAllDayBtn" style="min-height:3rem">📄 الغائبون طوال اليوم PDF ملوّن</button>' +
           '<span class="save-msg" id="noorMsg"></span></div>';
@@ -1963,8 +1961,6 @@
           this.value = "";
         });
         $("saveNoor").addEventListener("click", saveNoorMarks);
-        $("exportNoorBtn").addEventListener("click", exportNoorDay);
-        $("exportNoorPeriodsBtn").addEventListener("click", exportNoorByPeriod);
         $("exportNoorPdfBtn").addEventListener("click", exportNoorPdf);
         $("exportNoorAllDayBtn").addEventListener("click", exportNoorAllDayPdf);
       }
@@ -2360,7 +2356,7 @@
          per-lesson marks for that day. Extras: one combined PDF report, a
          repeat-absence flag (absent-all on the previous school day too), and a
          scheduled-vs-recorded lessons coverage card. */
-      var SD_TITLES = { absent: "الغائبون في كل الحصص", allabs: "كل الغائبين (تصفية)", partial: "الحضور الجزئي", present: "الحاضرون في كل الحصص" };
+      var SD_TITLES = { absent: "الغائبون في كل الحصص", allabs: "كل الغائبين (تصفية)", partial: "الحضور الجزئي", present: "الحاضرون في كل الحصص", report: "الطلاب الغائبون — تقرير المدير", repeat: "متابعة الغياب — المتكرر غيابهم" };
       var SD_SUB = {
         absent: "غابوا في جميع الحصص المرصودة لهم من كل المعلمين",
         allabs: "كل من غاب في حصة أو أكثر — مرتبين داخل الشعبة بعدد الحصص الفائتة، مع بيان الحصص التي غابوها",
@@ -2530,7 +2526,6 @@
             '<span class="pr-chip ' + (kk === "absent" || kk === "allabs" ? "a" : kk === "present" ? "p" : "") + '">' + n + ' طالب' + (state.sdSection ? " في الشعبة المختارة" : "") + '</span>' +
             '<span style="margin-inline-start:auto;display:flex;gap:.45rem;flex-wrap:wrap">' +
             '<button type="button" class="btn btn-primary btn-sm" data-sd-pdf="' + kk + '"' + (n ? "" : " disabled") + '>📤 PDF ملوّن ومشاركة</button>' +
-            '<button type="button" class="btn btn-green btn-sm" data-sd-xlsx="' + kk + '"' + (n ? "" : " disabled") + '>⬇ تنزيل Excel</button>' +
             '</span></div>' +
             extra + '</div>';
         });
@@ -2630,7 +2625,7 @@
             g.arr.forEach(function (u) { Object.keys(u.items || {}).forEach(function (k) { unitSet[k] = true; }); });
             var secW = ctx.measureText(g.section).width;
             ctx.font = "400 22px Cairo, sans-serif"; ctx.fillStyle = "rgba(255,255,255,.88)";
-            ctx.fillText("— " + Object.keys(unitSet).length + " حصص مرصودة", W - M - 18 - secW - 14, y + 36);
+            if (g.arr.some(function (u) { return u.items; })) ctx.fillText("— " + Object.keys(unitSet).length + " حصص مرصودة", W - M - 18 - secW - 14, y + 36);
             ctx.fillStyle = "#ffffff";
             ctx.textAlign = "left"; ctx.font = "400 24px Cairo, sans-serif";
             ctx.fillText(g.arr.length + " طالب", M + 18, y + 36);
@@ -2647,6 +2642,7 @@
                 ctx.fillText(num, W - M - 10, y + 26);
                 var nameX = W - M - 10 - numW - 12;
                 ctx.fillText(u.name, nameX, y + 26);
+                if (u.tag) { ctx.textAlign = "left"; ctx.fillStyle = "#b3261e"; ctx.font = "700 23px Cairo, sans-serif"; ctx.fillText(u.tag, M + 10, y + 26); ctx.textAlign = "right"; }
                 y += 46;
               } else {
                 ctx.font = "400 24px Cairo, sans-serif";
@@ -3250,11 +3246,11 @@
           '<div class="muted small" style="padding-bottom:.4rem">' + esc(fmtDay(state.repDate)) + "</div>" +
           '<button type="button" class="btn btn-green" id="exportBtn" style="margin-inline-start:auto">' +
           '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>' +
-          "تصدير الغياب اليومي (Excel)</button></div>";
+          "تصدير الغياب اليومي (PDF)</button></div>";
         html += '<div id="repBody"><p class="muted">جارٍ تحميل التقرير…</p></div>';
         $("tabContent").innerHTML = html;
         $("repDate").addEventListener("change", function () { state.repDate = this.value; renderReport(); });
-        $("exportBtn").addEventListener("click", exportExcel);
+        $("exportBtn").addEventListener("click", exportReportPdf);
         loadReport();
       }
       function loadReport() {
@@ -3348,6 +3344,18 @@
         } else html += '<p class="empty-note" style="margin:0">لا يوجد طلاب غائبون في هذا اليوم ✓</p>';
         html += "</div>";
         body.innerHTML = html;
+      }
+      /* Daily absence as a colored PDF (user, 2026-12-04: all exports are PDF now). */
+      function exportReportPdf() {
+        if (!state.repRows) { toast("انتظر تحميل التقرير أولًا", true); return; }
+        var d = reportData();
+        var list = d.absentStudents.map(function (r) { return { name: r.person_name, section: r.section || "" }; })
+          .sort(function (a, b) { var si = SECTIONS.indexOf(a.section) - SECTIONS.indexOf(b.section); return si !== 0 ? si : a.name.localeCompare(b.name, "ar"); });
+        if (!list.length) { toast("لا يوجد طلاب غائبون في هذا اليوم", true); return; }
+        toast("جاري تجهيز الـPDF الملوّن…");
+        sdColorPdfBlob("report", list, state.repDate)
+          .then(function (blob) { return sharePdfBlob(blob, "غياب-" + state.repDate + ".pdf", "غياب " + state.repDate); })
+          .catch(function () { toast("تعذّر تجهيز الـPDF — حاول مجددًا", true); });
       }
       function exportExcel() {
         if (!state.repRows) { toast("انتظر تحميل التقرير أولًا", true); return; }
@@ -3448,7 +3456,7 @@
             '<td>' + esc(fmtDay(e.lastDay)) + '</td></tr>';
         }).join("");
         body.innerHTML = '<div class="toolbar" style="margin:.4rem 0 .7rem"><span class="pr-chip a">عدد الطلاب: ' + list.length + '</span>' +
-          '<button type="button" class="btn btn-green btn-sm" id="repAbsExcel">⬇ تصدير القائمة Excel</button></div>' +
+          '<button type="button" class="btn btn-green btn-sm" id="repAbsExcel">⬇ تصدير القائمة PDF</button></div>' +
           '<div style="overflow-x:auto"><table class="rep-table"><thead><tr><th>م</th><th>الطالب</th><th>الشعبة</th><th>أيام الغياب</th><th>حصص الغياب</th><th>آخر يوم غاب</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
         Array.prototype.forEach.call(body.querySelectorAll(".rep-stu"), function (b) {
           b.addEventListener("click", function () {
@@ -3456,7 +3464,16 @@
             renderRepeatAbs();
           });
         });
-        $("repAbsExcel").addEventListener("click", exportRepeatExcel);
+        $("repAbsExcel").addEventListener("click", exportRepeatPdf);
+      }
+      function exportRepeatPdf() {
+        var list = state.repAbsListCache || [];
+        if (!list.length) { toast("لا يوجد طلاب في القائمة", true); return; }
+        var items = list.map(function (e) { return { name: e.name, section: e.section, tag: "غاب " + e.dayCount + (e.dayCount === 1 ? " يوم" : " أيام") }; });
+        toast("جاري تجهيز الـPDF الملوّن…");
+        sdColorPdfBlob("repeat", items, state.repAbsTo)
+          .then(function (blob) { return sharePdfBlob(blob, "متابعة-الغياب-" + state.repAbsFrom + "-" + state.repAbsTo + ".pdf", "متابعة الغياب"); })
+          .catch(function () { toast("تعذّر تجهيز الـPDF — حاول مجددًا", true); });
       }
       function exportRepeatExcel() {
         var list = state.repAbsListCache || [];
