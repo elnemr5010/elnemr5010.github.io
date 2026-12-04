@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 4 ديسمبر 2026 — شعب المعلم حسب حصص اليوم</div></footer>
+        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 4 ديسمبر 2026 — باب واحد: التحضير من عرض الشعبة بس</div></footer>
       </div>
     </div>
 
@@ -758,9 +758,12 @@
       function paintLessonChips(lessons, done) {
         var box = $("lessonChips");
         if (!box) return;
+        /* One door (user, 2026-12-04): marking happens ONLY in the section view.
+           This panel is a read-only overview of today's lessons in order; clicking
+           a lesson just opens its section below — no separate lesson sheets. */
         box.innerHTML = lessons.map(function (L, i) {
           var isDone = !!done[L[1]];
-          var active = state.attPeriod === L[1] && state.attSection === L[2];
+          var active = state.attSection === L[2];
           return '<button type="button" class="btn ' + (active ? "btn-primary" : "btn-ghost") + ' btn-sm" data-lesson="' + i + '" style="margin:0 0 .45rem .45rem;text-align:start">' +
             "الحصة " + L[1] + " · " + esc(L[3]) + " · " + esc(L[2]) +
             (isDone ? ' <span style="color:var(--present);font-weight:800">✓ تم التحضير</span>' : ' <span class="muted">— لم تُحضَّر بعد</span>') + "</button>";
@@ -768,7 +771,7 @@
         Array.prototype.forEach.call(box.querySelectorAll("[data-lesson]"), function (b) {
           b.addEventListener("click", function () {
             var L = lessons[Number(b.getAttribute("data-lesson"))];
-            state.attSection = L[2]; state.attPeriod = L[1]; state.attSubject = L[3];
+            state.attSection = L[2]; state.attPeriod = null; state.attSubject = null;
             renderStudentAtt();
           });
         });
@@ -896,7 +899,7 @@
         var html = '<div id="ocrReviewBox"></div>' + (state.user && state.user.role === "teacher"
           ? (state.attPeriod
             ? '<p class="muted small" style="margin:0 0 .6rem">تحضير <b>الحصة ' + state.attPeriod + (state.attSubject ? " — " + esc(state.attSubject) : "") + '</b> حسب جدول الحصص: علّم الحاضرين بس واضغط حفظ — <b>اللي مش متعلّم عليه هيتحسب غايب تلقائيًا</b>. وتقدر تفتح الحصة تاني وتعدّل أي حالة وتحفظ من جديد. أو ارفع ملف الحاضرين من Teams وسيتم اعتمادهم وتغييب الباقي.</p>'
-            : '<p class="muted small" style="margin:0 0 .6rem">تحضير الشعبة لليوم كله من حسابك: علّم الحاضرين بس واضغط «حفظ الحضور» — <b>اللي مش متعلّم عليه هيتحسب غايب تلقائيًا</b>. وأي تعديل يدوي هنا بيتنقل لحصصك المرصودة في الشعبة دي في نفس اليوم وبيسمّع في حساب الإدارة على طول. وتقدر تعدّل أي حالة وتحفظ تاني في أي وقت.</p>')
+            : '<p class="muted small" style="margin:0 0 .6rem">تحضير الشعبة لليوم كله من حسابك: علّم الحاضرين بس واضغط «حفظ الحضور» — <b>اللي مش متعلّم عليه هيتحسب غايب تلقائيًا</b>، والحفظ بيتحفظ لحصصك كلها في الشعبة دي النهاردة وبيسمّع في حساب الإدارة على طول. وتقدر تعدّل أي حالة وتحفظ تاني في أي وقت.</p>')
           : (isAdmin
             ? '<p class="muted small" style="margin:0 0 .6rem">👁️ <b>وضع الإدارة:</b> أعداد الشعبة في اليوم ده من غير أسماء — الأسماء موجودة جوه الملفات المصدّرة (PDF / Excel) من الأزرار اللي تحت. التحضير والتعليم يتم من حسابات المعلمين فقط.</p>'
             : "")) +
@@ -1462,15 +1465,31 @@
          then rebuild the shared record from everyone's sheets (see refreshSharedDay). */
       function persistDaySheet(sec, marks) {
         var day = state.attDate, me = state.user.name;
-        var srows = [];
-        studentsOf(sec).forEach(function (s) {
-          var m = marks[s.name];
-          if (!m) return;
-          srows.push({ day: day, student_name: s.name, section: sec, teacher_name: me, status: m });
-        });
-        if (!srows.length) return Promise.resolve();
-        return api("subject_marks?on_conflict=day,student_name,teacher_name", {
-          method: "POST", body: srows, prefer: "resolution=merge-duplicates,return=minimal"
+        var list = studentsOf(sec);
+        var myLessons = lessonsFor(me, day).filter(function (L) { return L[2] === sec; });
+        var chain = Promise.resolve();
+        if (myLessons.length) {
+          var lrows = [];
+          myLessons.forEach(function (L) {
+            list.forEach(function (st) {
+              var m = marks[st.name];
+              if (m) lrows.push({ day: day, student_name: st.name, section: sec, teacher_name: me, period: L[1], subject: L[3], status: m });
+            });
+          });
+          if (lrows.length) chain = api("lesson_marks?on_conflict=day,student_name,teacher_name,period", {
+            method: "POST", body: lrows, prefer: "resolution=merge-duplicates,return=minimal"
+          });
+        }
+        return chain.then(function () {
+          var srows = [];
+          list.forEach(function (st) {
+            var m = marks[st.name];
+            if (m) srows.push({ day: day, student_name: st.name, section: sec, teacher_name: me, status: m });
+          });
+          if (!srows.length) return null;
+          return api("subject_marks?on_conflict=day,student_name,teacher_name", {
+            method: "POST", body: srows, prefer: "resolution=merge-duplicates,return=minimal"
+          });
         }).then(function () {
           return refreshSharedDay(day, sec);
         });
@@ -1613,47 +1632,36 @@
         }).then(function () { btn.disabled = false; });
       }
 
-      /* Day-view save for a teacher (user, 2026-12-04: edits from the section view
-         must be EFFECTIVE, not just easy): students the teacher changed BY HAND in
-         the section view get the same status written into all his lesson records
-         for this section/day, then his day summary is rebuilt (lesson-derived
-         where lessons exist, sheet value otherwise) and the shared record is
-         refreshed — so an edit here reaches the admin lists exactly like a lesson
-         edit. Import fills are NOT manual touches and never propagate. */
+      /* ONE DOOR (user, 2026-12-04): teachers mark ONLY in the section view, and
+         saving it writes the day's statuses into ALL his lesson records for this
+         section (from the timetable), then his summary, then the shared record —
+         so the section sheet, his lessons and the admin lists can never disagree.
+         If he has two lessons in the section that day, both get the same status. */
       function syncDaySheetSave(day, sec) {
         var me = state.user.name;
-        var lmUrl = "lesson_marks?select=student_name,period,subject,status&teacher_name=eq." + encodeURIComponent(me) + "&day=eq." + day + "&section=eq." + encodeURIComponent(sec) + "&limit=1000";
-        return api(lmUrl).then(function (lm) {
-          var byStudent = {};
-          (lm || []).forEach(function (r) { (byStudent[r.student_name] = byStudent[r.student_name] || []).push(r); });
-          var manual = state.attManual || {};
-          var updates = [];
-          Object.keys(byStudent).forEach(function (n) {
-            if (!manual[n]) return;
-            var target = state.attMarks[n];
-            if (!target) return;
-            byStudent[n].forEach(function (r) {
-              if (r.status !== target) updates.push({ day: day, student_name: n, section: sec, teacher_name: me, period: r.period, subject: r.subject, status: target });
+        var list = studentsOf(sec);
+        var myLessons = lessonsFor(me, day).filter(function (L) { return L[2] === sec; });
+        var chain = Promise.resolve();
+        if (myLessons.length) {
+          var lrows = [];
+          myLessons.forEach(function (L) {
+            list.forEach(function (st) {
+              lrows.push({ day: day, student_name: st.name, section: sec, teacher_name: me, period: L[1], subject: L[3], status: state.attMarks[st.name] || "غايب" });
             });
           });
-          var chain = updates.length
-            ? api("lesson_marks?on_conflict=day,student_name,teacher_name,period", { method: "POST", body: updates, prefer: "resolution=merge-duplicates,return=minimal" })
-            : Promise.resolve();
-          return chain.then(function () { return api(lmUrl); }).then(function (lm2) {
-            var derived = {};
-            (lm2 || []).forEach(function (r) {
-              if (!derived[r.student_name]) derived[r.student_name] = r.status;
-              else if (r.status === "غايب") derived[r.student_name] = "غايب";
-            });
-            var srows = [];
-            studentsOf(sec).forEach(function (st) {
-              srows.push({ day: day, student_name: st.name, section: sec, teacher_name: me, status: derived[st.name] || state.attMarks[st.name] || "غايب" });
-            });
-            return api("subject_marks?on_conflict=day,student_name,teacher_name", {
-              method: "POST", body: srows, prefer: "resolution=merge-duplicates,return=minimal"
-            });
-          }).then(function () { return refreshSharedDay(day, sec); });
-        });
+          chain = api("lesson_marks?on_conflict=day,student_name,teacher_name,period", {
+            method: "POST", body: lrows, prefer: "resolution=merge-duplicates,return=minimal"
+          });
+        }
+        return chain.then(function () {
+          var srows = [];
+          list.forEach(function (st) {
+            srows.push({ day: day, student_name: st.name, section: sec, teacher_name: me, status: state.attMarks[st.name] || "غايب" });
+          });
+          return api("subject_marks?on_conflict=day,student_name,teacher_name", {
+            method: "POST", body: srows, prefer: "resolution=merge-duplicates,return=minimal"
+          });
+        }).then(function () { return refreshSharedDay(day, sec); });
       }
       function saveAtt() {
         var btn = $("saveAtt"), msg = $("attMsg");
