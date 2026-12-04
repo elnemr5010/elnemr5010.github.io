@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 4 ديسمبر 2026 — غياب اليوم بدون تكرار أسماء -->
+        <!-- إصدار الموقع: 4 ديسمبر 2026 — تقرير المدير اتشال -->
       </div>
     </div>
 
@@ -635,7 +635,8 @@
            (user, 2026-12-04): the site is about marking STUDENTS only. */
         if (state.user.role === "teacher") t.push({ id: "dayabs", label: "غياب اليوم" });
         if (state.user.role === "admin") {
-          t.push({ id: "report", label: "تقرير المدير" });
+          /* «تقرير المدير» tab removed (user, 2026-12-04): the school-day lists
+             tab covers its ground — lists, coverage and the combined PDF. */
           t.push({ id: "schoolday", label: "📋 كشوف اليوم المدرسي" });
           t.push({ id: "repeat", label: "متابعة الغياب" });
           if (isNoorClerk()) t.push({ id: "noor", label: "📋 رصد نور" });
