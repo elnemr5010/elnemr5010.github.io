@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 4 ديسمبر 2026 — تحديث تلقائي لآخر نسخة</div></footer>
+        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 4 ديسمبر 2026 — إزالة السجل والإحصائيات من حسابات الإدارة</div></footer>
       </div>
     </div>
 
@@ -636,7 +636,7 @@
           t.push({ id: "repeat", label: "متابعة الغياب" });
           if (isNoorClerk()) t.push({ id: "noor", label: "📋 رصد نور" });
         }
-        t.push({ id: "history", label: "السجل والإحصائيات" });
+        if (state.user.role !== "admin") t.push({ id: "history", label: "السجل والإحصائيات" });
         if (state.user.role === "admin") t.push({ id: "admin", label: "الإدارة" });
         return t;
       }
