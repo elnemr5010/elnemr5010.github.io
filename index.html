@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 4 ديسمبر 2026 — إزالة حضور المعلمين: تحضير الطلاب بس</div></footer>
+        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 4 ديسمبر 2026 — جدول الحصص للإدارة بس</div></footer>
       </div>
     </div>
 
@@ -626,7 +626,11 @@
            their dashboard is reports and the school-day lists. */
         var t = [];
         if (state.user.role !== "admin") t.push({ id: "students", label: "حضور الطلاب" });
-        t.push({ id: "sched", label: "📅 جدول الحصص" });
+        /* The full section timetable grid is admin-only now (user, 2026-12-04):
+           teachers see their own lessons inside «حضور الطلاب» and do not need
+           every teacher's lessons in a section. The embedded SCHEDULE data
+           itself is untouched and keeps powering the site. */
+        if (state.user.role === "admin") t.push({ id: "sched", label: "📅 جدول الحصص" });
         /* Teacher ATTENDANCE (حضور المعلمين / حضوري وغيابي) removed entirely
            (user, 2026-12-04): the site is about marking STUDENTS only. */
         if (state.user.role === "teacher") t.push({ id: "dayabs", label: "غياب اليوم" });
