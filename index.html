@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 4 ديسمبر 2026 — تقرير المدير اتشال -->
+        <!-- إصدار الموقع: 4 ديسمبر 2026 — إضافة شخص بقت زرار جوه كلمات المرور -->
       </div>
     </div>
 
@@ -3589,8 +3589,7 @@
       function renderAdmin() {
         var subs = [
           { id: "people", label: "كلمات المرور والشُّعب المسندة" },
-          { id: "students", label: "إدارة الطلاب" },
-          { id: "addperson", label: "إضافة معلم / إداري" }
+          { id: "students", label: "إدارة الطلاب" }
         ];
         var html = '<div class="admin-subtabs">' + subs.map(function (s) {
           return '<button type="button" class="tab-btn' + (state.adminSub === s.id ? " active" : "") + '" data-sub="' + s.id + '">' + s.label + "</button>";
@@ -3610,7 +3609,7 @@
           state.adminPersonId = state.people.length ? state.people[0].id : null;
         }
         var person = state.people.filter(function (p) { return p.id === state.adminPersonId; })[0];
-        var html = '<div class="admin-grid">';
+        var html = '<div class="toolbar" style="margin-bottom:.8rem"><button type="button" class="btn btn-primary btn-sm" id="adminAddPersonBtn">➕ إضافة معلم / إداري</button></div><div class="admin-grid">';
         html += '<div class="card"><h2>الأشخاص</h2><ul class="people-list">' + state.people.map(function (p) {
           return '<li><button type="button" data-pid="' + p.id + '"' + (person && p.id === person.id ? ' class="active"' : "") + ">" + esc(p.name) +
             '<span class="role-tag">' + (p.role === "admin" ? "إدارة" : "معلم") + "</span></button></li>";
@@ -3636,6 +3635,8 @@
         } else html += '<p class="muted">لا يوجد أشخاص.</p>';
         html += "</div></div>";
         body.innerHTML = html;
+        var aap = $("adminAddPersonBtn");
+        if (aap) aap.addEventListener("click", function () { paintAdminAddPerson(); });
         Array.prototype.forEach.call(body.querySelectorAll("[data-pid]"), function (b) {
           b.addEventListener("click", function () { state.adminPersonId = Number(b.getAttribute("data-pid")); paintAdminPeople(); });
         });
@@ -3726,7 +3727,7 @@
       }
       function paintAdminAddPerson() {
         var body = $("adminBody");
-        body.innerHTML = '<div class="card"><h2>إضافة معلم / إداري جديد</h2>' +
+        body.innerHTML = '<div class="toolbar" style="margin-bottom:.8rem"><button type="button" class="btn btn-ghost btn-sm" id="npBack">→ رجوع لكلمات المرور والشُّعب</button></div><div class="card"><h2>إضافة معلم / إداري جديد</h2>' +
           '<div class="form-row">' +
           '<div class="field" style="flex:1 1 200px"><label for="npName">الاسم</label><input id="npName" style="width:100%"></div>' +
           '<div class="field"><label for="npPass">كلمة المرور</label><input id="npPass" inputmode="numeric"></div>' +
@@ -3734,6 +3735,7 @@
           '<button type="button" class="btn btn-primary" id="npAdd">إضافة</button></div>' +
           '<p class="save-msg" id="npMsg"></p>' +
           '</div>';
+        $("npBack").addEventListener("click", function () { paintAdminPeople(); });
         $("npAdd").addEventListener("click", function () {
           var msg = $("npMsg");
           var name = $("npName").value.trim(), pass = $("npPass").value.trim();
