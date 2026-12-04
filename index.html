@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 4 ديسمبر 2026 — حصتين في نفس الشعبة: كل حصة لوحدها</div></footer>
+        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 4 ديسمبر 2026 — إزالة حضور المعلمين: تحضير الطلاب بس</div></footer>
       </div>
     </div>
 
@@ -627,10 +627,10 @@
         var t = [];
         if (state.user.role !== "admin") t.push({ id: "students", label: "حضور الطلاب" });
         t.push({ id: "sched", label: "📅 جدول الحصص" });
-        if (state.user.role === "teacher") t.push({ id: "myatt", label: "حضوري وغيابي" });
+        /* Teacher ATTENDANCE (حضور المعلمين / حضوري وغيابي) removed entirely
+           (user, 2026-12-04): the site is about marking STUDENTS only. */
         if (state.user.role === "teacher") t.push({ id: "dayabs", label: "غياب اليوم" });
         if (state.user.role === "admin") {
-          t.push({ id: "teachers", label: "حضور المعلمين" });
           t.push({ id: "report", label: "تقرير المدير" });
           t.push({ id: "schoolday", label: "📋 كشوف اليوم المدرسي" });
           t.push({ id: "repeat", label: "متابعة الغياب" });
@@ -3285,7 +3285,7 @@
         var rows = state.repRows || [];
         var absentStudents = rows.filter(function (r) { return r.kind === "student" && r.status === "غايب"; });
         var absentTeachers = rows.filter(function (r) { return r.kind === "teacher" && r.status === "غايب"; });
-        var presentCount = rows.filter(function (r) { return r.status === "حاضر"; }).length;
+        var presentCount = rows.filter(function (r) { return r.kind === "student" && r.status === "حاضر"; }).length;
         var bySection = {};
         absentStudents.forEach(function (r) { (bySection[r.section] = bySection[r.section] || []).push(r.person_name); });
         var tStatus = {};
@@ -3330,25 +3330,12 @@
         if (!body) return;
         var d = reportData();
         if (!d.rows.length) {
-          body.innerHTML = lessonCoverageHtml() + '<div class="card"><p class="muted" style="margin:0">لا يوجد أي حضور مسجل لهذا اليوم بعد — سجّل الحضور أولًا من تبويب «حضور الطلاب» و«حضور المعلمين».</p></div>';
+          body.innerHTML = lessonCoverageHtml() + '<div class="card"><p class="muted" style="margin:0">لا يوجد أي حضور طلاب مسجل لهذا اليوم بعد.</p></div>';
           return;
         }
         var html = lessonCoverageHtml() + '<div class="stat-row">' +
           '<div class="stat"><div class="big" style="color:var(--present)">' + d.presentCount + '</div><div class="lbl">إجمالي الحاضرين</div></div>' +
-          '<div class="stat"><div class="big" style="color:var(--absent)">' + d.absentStudents.length + '</div><div class="lbl">طالب غائب</div></div>' +
-          '<div class="stat"><div class="big" style="color:var(--absent)">' + d.absentTeachers.length + '</div><div class="lbl">معلم غائب</div></div></div>';
-        html += '<div class="card" style="margin-bottom:1rem"><h2>المعلمون الغائبون</h2>';
-        if (d.absentTeachers.length) {
-          html += '<ul class="name-chips">' + d.absentTeachers.map(function (r) { return "<li>" + esc(r.person_name) + "</li>"; }).join("") + "</ul>";
-        } else html += '<p class="empty-note" style="margin:0">لا يوجد معلمون غائبون في هذا اليوم ✓</p>';
-        html += "</div>";
-        html += '<div class="card" style="margin-bottom:1rem"><h2>حضور وغياب كل معلم — كل معلم على حدة</h2><ul class="summary-list">';
-        d.teacherStatus.forEach(function (t) {
-          html += '<li class="summary-row"><span class="sname"><button type="button" class="btn btn-ghost btn-sm" data-tjump="' + esc(t.name) + '" title="افتح سجل هذا المعلم">' + esc(t.name) + ' — سجله 📋</button> <button type="button" class="btn btn-ghost btn-sm" data-tstu2="' + esc(t.name) + '" title="افتح تحضير هذا المعلم لطلابه">تحضير طلابه 👨‍🎓</button></span><span class="figures">' +
-            (t.status ? '<span class="' + (t.status === "حاضر" ? "p" : "a") + '">' + esc(t.status) + "</span>" : '<span class="muted">لم يُسجَّل بعد</span>') +
-            "</span></li>";
-        });
-        html += "</ul></div>";
+          '<div class="stat"><div class="big" style="color:var(--absent)">' + d.absentStudents.length + '</div><div class="lbl">طالب غائب</div></div></div>';
         html += '<div class="card"><h2>الطلاب الغائبون</h2>';
         if (d.absentStudents.length) {
           SECTIONS.forEach(function (sec) {
@@ -3360,23 +3347,6 @@
         } else html += '<p class="empty-note" style="margin:0">لا يوجد طلاب غائبون في هذا اليوم ✓</p>';
         html += "</div>";
         body.innerHTML = html;
-        Array.prototype.forEach.call(body.querySelectorAll("[data-tjump]"), function (b) {
-          b.addEventListener("click", function () {
-            state.tchFocus = b.getAttribute("data-tjump");
-            state.tab = "teachers";
-            renderTabs();
-            renderTab();
-          });
-        });
-        Array.prototype.forEach.call(body.querySelectorAll("[data-tstu2]"), function (b) {
-          b.addEventListener("click", function () {
-            state.tchStudents = b.getAttribute("data-tstu2");
-            state.tchStuDate = state.repDate;
-            state.tab = "teachers";
-            renderTabs();
-            renderTab();
-          });
-        });
       }
       function exportExcel() {
         if (!state.repRows) { toast("انتظر تحميل التقرير أولًا", true); return; }
@@ -3385,9 +3355,8 @@
         var summary = [
           ["تقرير الغياب اليومي — ثانوية منارات المجد الأهلية"],
           ["التاريخ", day],
-          ["إجمالي الحاضرين (طلاب ومعلمون)", String(d.presentCount)],
+          ["إجمالي الطلاب الحاضرين", String(d.presentCount)],
           ["عدد الطلاب الغائبين", String(d.absentStudents.length)],
-          ["عدد المعلمين الغائبين", String(d.absentTeachers.length)],
           [],
           ["الشعبة", "عدد الغائبين"]
         ];
@@ -3401,13 +3370,9 @@
           return si !== 0 ? si : a.person_name.localeCompare(b.person_name, "ar");
         }).forEach(function (r) { studentRows.push([r.person_name, r.section || ""]); });
         if (studentRows.length === 1) studentRows.push(["لا يوجد طلاب غائبون", ""]);
-        var teacherRows = [["اسم المعلم"]];
-        d.absentTeachers.forEach(function (r) { teacherRows.push([r.person_name]); });
-        if (teacherRows.length === 1) teacherRows.push(["لا يوجد معلمون غائبون"]);
         var sheets = [
           { name: "ملخص الغياب", rows: summary, colWidths: [46, 18] },
-          { name: "الطلاب الغائبون", rows: studentRows, colWidths: [38, 26] },
-          { name: "المعلمون الغائبون", rows: teacherRows, colWidths: [38] }
+          { name: "الطلاب الغائبون", rows: studentRows, colWidths: [38, 26] }
         ];
         var blob = buildXlsxBlob(sheets);
         downloadBlob(blob, "غياب-" + day + ".xlsx");
