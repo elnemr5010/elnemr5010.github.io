@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 4 ديسمبر 2026 — إقفال تحضير الجمعة والسبت نهائيًا</div></footer>
+        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 4 ديسمبر 2026 — تعديل عرض الشعبة بيتنقل للحصص</div></footer>
       </div>
     </div>
 
@@ -816,6 +816,7 @@
           if (state.attDate !== day || state.attSection !== sec || state.attPeriod !== per || state.tab !== "students") return;
           state.attMarks = {};
           state.attTouched = {};
+          state.attManual = {};
           (rows || []).forEach(function (r) { state.attMarks[r.person_name || r.student_name] = r.status; });
           state.attLoadedDay = day; state.attLoadedSection = sec;
           paintAttStudents();
@@ -871,7 +872,7 @@
         var html = '<div id="ocrReviewBox"></div>' + (state.user && state.user.role === "teacher"
           ? (state.attPeriod
             ? '<p class="muted small" style="margin:0 0 .6rem">تحضير <b>الحصة ' + state.attPeriod + (state.attSubject ? " — " + esc(state.attSubject) : "") + '</b> حسب جدول الحصص: علّم الحاضرين بس واضغط حفظ — <b>اللي مش متعلّم عليه هيتحسب غايب تلقائيًا</b>. وتقدر تفتح الحصة تاني وتعدّل أي حالة وتحفظ من جديد. أو ارفع ملف الحاضرين من Teams وسيتم اعتمادهم وتغييب الباقي.</p>'
-            : '<p class="muted small" style="margin:0 0 .6rem">تحضير الشعبة لليوم كله من حسابك: علّم الحاضرين بس واضغط «حفظ الحضور» — <b>اللي مش متعلّم عليه هيتحسب غايب تلقائيًا</b>. وتقدر تعدّل أي حالة وتحفظ تاني في أي وقت.</p>')
+            : '<p class="muted small" style="margin:0 0 .6rem">تحضير الشعبة لليوم كله من حسابك: علّم الحاضرين بس واضغط «حفظ الحضور» — <b>اللي مش متعلّم عليه هيتحسب غايب تلقائيًا</b>. وأي تعديل يدوي هنا بيتنقل لحصصك المرصودة في الشعبة دي في نفس اليوم وبيسمّع في حساب الإدارة على طول. وتقدر تعدّل أي حالة وتحفظ تاني في أي وقت.</p>')
           : (isAdmin
             ? '<p class="muted small" style="margin:0 0 .6rem">👁️ <b>وضع الإدارة:</b> أعداد الشعبة في اليوم ده من غير أسماء — الأسماء موجودة جوه الملفات المصدّرة (PDF / Excel) من الأزرار اللي تحت. التحضير والتعليم يتم من حسابات المعلمين فقط.</p>'
             : "")) +
@@ -926,11 +927,12 @@
             b.addEventListener("click", function () {
               state.attMarks[b.getAttribute("data-name")] = b.getAttribute("data-mark");
               state.attTouched[b.getAttribute("data-name")] = true;
+              state.attManual[b.getAttribute("data-name")] = true;
               paintAttStudents();
             });
           });
           $("allPresent").addEventListener("click", function () {
-            list.forEach(function (s) { state.attMarks[s.name] = "حاضر"; state.attTouched[s.name] = true; });
+            list.forEach(function (s) { state.attMarks[s.name] = "حاضر"; state.attTouched[s.name] = true; state.attManual[s.name] = true; });
             paintAttStudents();
           });
           var imp = $("importFile");
@@ -1587,6 +1589,48 @@
         }).then(function () { btn.disabled = false; });
       }
 
+      /* Day-view save for a teacher (user, 2026-12-04: edits from the section view
+         must be EFFECTIVE, not just easy): students the teacher changed BY HAND in
+         the section view get the same status written into all his lesson records
+         for this section/day, then his day summary is rebuilt (lesson-derived
+         where lessons exist, sheet value otherwise) and the shared record is
+         refreshed — so an edit here reaches the admin lists exactly like a lesson
+         edit. Import fills are NOT manual touches and never propagate. */
+      function syncDaySheetSave(day, sec) {
+        var me = state.user.name;
+        var lmUrl = "lesson_marks?select=student_name,period,subject,status&teacher_name=eq." + encodeURIComponent(me) + "&day=eq." + day + "&section=eq." + encodeURIComponent(sec) + "&limit=1000";
+        return api(lmUrl).then(function (lm) {
+          var byStudent = {};
+          (lm || []).forEach(function (r) { (byStudent[r.student_name] = byStudent[r.student_name] || []).push(r); });
+          var manual = state.attManual || {};
+          var updates = [];
+          Object.keys(byStudent).forEach(function (n) {
+            if (!manual[n]) return;
+            var target = state.attMarks[n];
+            if (!target) return;
+            byStudent[n].forEach(function (r) {
+              if (r.status !== target) updates.push({ day: day, student_name: n, section: sec, teacher_name: me, period: r.period, subject: r.subject, status: target });
+            });
+          });
+          var chain = updates.length
+            ? api("lesson_marks?on_conflict=day,student_name,teacher_name,period", { method: "POST", body: updates, prefer: "resolution=merge-duplicates,return=minimal" })
+            : Promise.resolve();
+          return chain.then(function () { return api(lmUrl); }).then(function (lm2) {
+            var derived = {};
+            (lm2 || []).forEach(function (r) {
+              if (!derived[r.student_name]) derived[r.student_name] = r.status;
+              else if (r.status === "غايب") derived[r.student_name] = "غايب";
+            });
+            var srows = [];
+            studentsOf(sec).forEach(function (st) {
+              srows.push({ day: day, student_name: st.name, section: sec, teacher_name: me, status: derived[st.name] || state.attMarks[st.name] || "غايب" });
+            });
+            return api("subject_marks?on_conflict=day,student_name,teacher_name", {
+              method: "POST", body: srows, prefer: "resolution=merge-duplicates,return=minimal"
+            });
+          }).then(function () { return refreshSharedDay(day, sec); });
+        });
+      }
       function saveAtt() {
         var btn = $("saveAtt"), msg = $("attMsg");
         // Admin accounts are management-only: they never mark students themselves.
@@ -1605,19 +1649,9 @@
         // Write THIS teacher's own sheet first (keyed by his name — no other teacher's
         // sheet is ever touched), then rebuild the shared day record from ALL teachers'
         // sheets, so his save can never erase another teacher's absence. (2026-12-01)
-        var srows = [];
-        if (state.user && state.user.role === "teacher") {
-          list.forEach(function (s) {
-            srows.push({ day: state.attDate, student_name: s.name, section: state.attSection, teacher_name: state.user.name, status: state.attMarks[s.name] || "غايب" });
-          });
-        }
         var saveChain;
-        if (srows.length) {
-          saveChain = api("subject_marks?on_conflict=day,student_name,teacher_name", {
-            method: "POST", body: srows, prefer: "resolution=merge-duplicates,return=minimal"
-          }).then(function () {
-            return refreshSharedDay(state.attDate, state.attSection);
-          });
+        if (state.user && state.user.role === "teacher") {
+          saveChain = syncDaySheetSave(state.attDate, state.attSection);
         } else {
           saveChain = api("attendance?on_conflict=day,kind,person_name,section", {
             method: "POST", body: rows, prefer: "resolution=merge-duplicates,return=minimal"
@@ -1625,6 +1659,7 @@
         }
         saveChain.then(function () {
           state.attTouched = {};
+          state.attManual = {};
           msg.className = "save-msg ok"; msg.textContent = "تم حفظ حضور " + rows.length + " طالبًا بنجاح ✓";
           toast("تم حفظ الحضور في قاعدة البيانات المركزية");
         }).catch(function () {
