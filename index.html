@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 4 ديسمبر 2026 — حذف تاب السجل والإحصائيات نهائيًا</div></footer>
+        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 4 ديسمبر 2026 — مزامنة تلقائية لملخص المعلم مع حصصه</div></footer>
       </div>
     </div>
 
@@ -804,25 +804,55 @@
 
       function loadAttMarks() {
         var day = state.attDate, sec = state.attSection, per = state.attPeriod;
-        // A teacher's sheet is his OWN marking (from subject_marks); the admin sees the shared day record.
-        var url = state.user && state.user.role === "teacher"
-          ? (state.attPeriod
-            ? "lesson_marks?select=student_name,status&teacher_name=eq." + encodeURIComponent(state.user.name) + "&day=eq." + day + "&section=eq." + encodeURIComponent(sec) + "&period=eq." + state.attPeriod + "&limit=500"
-            : "subject_marks?select=student_name,status&teacher_name=eq." + encodeURIComponent(state.user.name) + "&day=eq." + day + "&section=eq." + encodeURIComponent(sec) + "&limit=500")
+        var me = state.user;
+        function paint(rows) {
+          if (state.attDate !== day || state.attSection !== sec || state.attPeriod !== per || state.tab !== "students") return;
+          state.attMarks = {};
+          state.attTouched = {};
+          (rows || []).forEach(function (r) { state.attMarks[r.person_name || r.student_name] = r.status; });
+          state.attLoadedDay = day; state.attLoadedSection = sec;
+          paintAttStudents();
+        }
+        function fail() {
+          var b = $("attBody");
+          if (b) b.innerHTML = '<p style="color:var(--absent);font-weight:700">تعذّر تحميل بيانات اليوم — تحقق من الاتصال وحاول مجددًا.</p>';
+        }
+        if (me && me.role === "teacher" && !per) {
+          /* Day view: the teacher's LESSONS are the reference. His day summary
+             (subject_marks) is overlaid with the lesson-derived status of every
+             student he has lessons for, and any summary row that disagrees with
+             his lessons is rewritten from them on the spot (self-heal, 2026-12-04)
+             — so a summary can never drift from the lessons again, and nobody
+             has to reconcile the two by hand. */
+          var smUrl = "subject_marks?select=student_name,status&teacher_name=eq." + encodeURIComponent(me.name) + "&day=eq." + day + "&section=eq." + encodeURIComponent(sec) + "&limit=500";
+          var lmUrl = "lesson_marks?select=student_name,status&teacher_name=eq." + encodeURIComponent(me.name) + "&day=eq." + day + "&section=eq." + encodeURIComponent(sec) + "&limit=1000";
+          Promise.all([api(smUrl), api(lmUrl)]).then(function (res) {
+            var smRows = res[0] || [], lmRows = res[1] || [];
+            var derived = {};
+            lmRows.forEach(function (r) {
+              if (!derived[r.student_name]) derived[r.student_name] = r.status;
+              else if (r.status === "غايب") derived[r.student_name] = "غايب";
+            });
+            var merged = {}, fixes = [];
+            smRows.forEach(function (r) { merged[r.student_name] = r.status; });
+            Object.keys(derived).forEach(function (n) {
+              if (merged[n] !== derived[n]) fixes.push({ day: day, student_name: n, section: sec, teacher_name: me.name, status: derived[n] });
+              merged[n] = derived[n];
+            });
+            paint(Object.keys(merged).map(function (n) { return { student_name: n, status: merged[n] }; }));
+            if (fixes.length) {
+              api("subject_marks?on_conflict=day,student_name,teacher_name", {
+                method: "POST", body: fixes, prefer: "resolution=merge-duplicates,return=minimal"
+              }).then(function () { return refreshSharedDay(day, sec); }).catch(function () {});
+            }
+          }).catch(fail);
+          return;
+        }
+        // A teacher's lesson sheet is his OWN marking (from lesson_marks); the admin sees the shared day record.
+        var url = me && me.role === "teacher"
+          ? "lesson_marks?select=student_name,status&teacher_name=eq." + encodeURIComponent(me.name) + "&day=eq." + day + "&section=eq." + encodeURIComponent(sec) + "&period=eq." + per + "&limit=500"
           : "attendance?select=person_name,status&kind=eq.student&day=eq." + day + "&section=eq." + encodeURIComponent(sec) + "&limit=500";
-        api(url)
-          .then(function (rows) {
-            if (state.attDate !== day || state.attSection !== sec || state.attPeriod !== per || state.tab !== "students") return;
-            state.attMarks = {};
-            state.attTouched = {};
-            (rows || []).forEach(function (r) { state.attMarks[r.person_name || r.student_name] = r.status; });
-            state.attLoadedDay = day; state.attLoadedSection = sec;
-            paintAttStudents();
-          })
-          .catch(function () {
-            var b = $("attBody");
-            if (b) b.innerHTML = '<p style="color:var(--absent);font-weight:700">تعذّر تحميل بيانات اليوم — تحقق من الاتصال وحاول مجددًا.</p>';
-          });
+        api(url).then(paint).catch(fail);
       }
       function paintAttStudents() {
         var body = $("attBody");
