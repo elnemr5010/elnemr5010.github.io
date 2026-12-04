@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 4 ديسمبر 2026 — كل التصديرات بقت PDF -->
+        <!-- إصدار الموقع: 4 ديسمبر 2026 — غياب اليوم بدون تكرار أسماء -->
       </div>
     </div>
 
@@ -2259,7 +2259,7 @@
           '<span class="pr-chip a" style="font-size:.95rem">إجمالي الغائبون عندك: ' + totalAbsent + '</span>' +
           '<span class="pr-chip">فصول سجّلتها: ' + groups.length + '</span>';
         if (totalAbsent) {
-            '<button type="button" class="btn btn-ghost btn-sm" id="dayAbsPdf">📤 تصدير PDF ومشاركة</button>';
+          html += '<button type="button" class="btn btn-ghost btn-sm" id="dayAbsPdf">📤 تصدير PDF ومشاركة</button>';
         }
         html += '</div>';
         if (!totalAbsent) html += '<p class="muted">مفيش غياب عندك في اليوم ده 🎉</p>';
@@ -2287,12 +2287,14 @@
               '<button type="button" class="btn btn-ghost btn-sm" data-lesson-pdf="' + gi + '" style="margin-inline-start:auto">📄 تصدير غياب الحصة PDF</button></div>' +
               '<div>' + lg.names.map(function (nm) { return '<span class="pr-badge a" style="margin:0 0 .3rem .3rem">' + esc(nm) + '</span>'; }).join("") + '</div></div>';
           });
-          if (g.absent.length) {
-            html += '<div>' + g.absent.map(function (nm) {
-              return '<span class="pr-badge a" style="margin:0 0 .3rem .3rem">' + esc(nm) + '</span>';
-            }).join("") + '</div>';
-          } else {
-            html += '<p class="muted small" style="margin:0">لا يوجد غائبون في هذا الفصل</p>';
+          if (!lkeys.length) {
+            if (g.absent.length) {
+              html += '<div>' + g.absent.map(function (nm) {
+                return '<span class="pr-badge a" style="margin:0 0 .3rem .3rem">' + esc(nm) + '</span>';
+              }).join("") + '</div>';
+            } else {
+              html += '<p class="muted small" style="margin:0">لا يوجد غائبون في هذا الفصل</p>';
+            }
           }
           html += '</div>';
         });
