@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 4 ديسمبر 2026 — إزالة تاب حضور الطلاب من حسابات الإدارة</div></footer>
+        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 4 ديسمبر 2026 — تحديث تلقائي لآخر نسخة</div></footer>
       </div>
     </div>
 
@@ -3885,8 +3885,30 @@
         });
       }
 
+      /* Self-update check: GitHub Pages caches this page for ~10 minutes and the
+         app WebView can keep an old copy alive, which made finished updates look
+         "not applied". On boot, fetch the page with no-store, compare its version
+         line with the running build's, and reload once if a newer build exists. */
+      function checkForUpdate() {
+        try {
+          var m = document.body.innerHTML.match(/إصدار الموقع: ([^<]+)/);
+          var mine = m ? m[1].trim() : "";
+          if (!mine) return;
+          if (sessionStorage.getItem("manarat_reloaded_to") === mine) return;
+          fetch(location.pathname + "?u=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.text(); }).then(function (t) {
+            var lm = t.match(/إصدار الموقع: ([^<]+)/);
+            var live = lm ? lm[1].trim() : "";
+            if (live && live !== mine) {
+              sessionStorage.setItem("manarat_reloaded_to", live);
+              location.reload();
+            }
+          }).catch(function () {});
+        } catch (e) {}
+      }
+
       captureShareParam();
       boot();
+      setTimeout(checkForUpdate, 1500);
     </script>
     <script>
       if ("serviceWorker" in navigator) {
