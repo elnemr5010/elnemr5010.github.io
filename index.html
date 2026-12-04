@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 4 ديسمبر 2026 — مزامنة تلقائية لملخص المعلم مع حصصه</div></footer>
+        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 4 ديسمبر 2026 — إقفال تحضير الجمعة والسبت نهائيًا</div></footer>
       </div>
     </div>
 
@@ -664,6 +664,11 @@
       }
 
       /* ================= Student attendance ================= */
+      function isWeekendDay(dayStr) {
+        if (!dayStr) return false;
+        var g = new Date(dayStr + "T12:00:00").getDay();
+        return g === 5 || g === 6;
+      }
       function renderStudentAtt() {
         state.ocrReview = null;
         stopVoiceRec(true);
@@ -674,7 +679,8 @@
           '<input type="date" id="attDate" value="' + state.attDate + '"></div>' +
           '<div class="muted small" style="padding-bottom:.4rem">' + esc(fmtDay(state.attDate)) + "</div></div>";
         if (state.user.role === "teacher") html += '<div id="lessonsPanel" style="margin-bottom:1rem"></div>';
-        if (state.user.role === "teacher") html += '<div class="card" style="margin-bottom:1rem"><h2 style="margin-top:0">📥 استيراد جماعي — كشوف فصولك كلها مرة واحدة</h2>' +
+        if (state.user.role === "teacher" && isWeekendDay(state.attDate)) html += '<div class="card" style="margin-bottom:1rem;text-align:center;padding:1.2rem"><h2 style="margin:0 0 .4rem">🚫 إجازة أسبوعية</h2><p class="muted" style="margin:0">اليوم ده جمعة/سبت — مفيش دراسة، والتحضير والاستيراد مقفولين. اختار يوم دراسي (الأحد–الخميس) من التاريخ فوق.</p></div>';
+        else if (state.user.role === "teacher") html += '<div class="card" style="margin-bottom:1rem"><h2 style="margin-top:0">📥 استيراد جماعي — كشوف فصولك كلها مرة واحدة</h2>' +
           '<p class="muted small" style="margin-top:-.4rem">اختار ملفات الحاضرين (Excel أو CSV) بتاعة فصولك كلها مرة واحدة — كل ملف فيه الاسم الأول والأخير — والموقع هيتعرف على فصل كل ملف من أسماء الطلاب، ويعلّم اللي في الملف حاضر والباقي غايب، ويحفظ تلقائيًا لليوم المختار فوق.</p>' +
           '<label class="btn btn-primary" for="bulkFile" style="cursor:pointer;margin:0">📥 اختيار الملفات…</label>' +
           '<input type="file" id="bulkFile" accept=".xlsx,.xls,.csv" multiple style="display:none">' +
@@ -701,7 +707,8 @@
           if (this.files && this.files.length) bulkImportFiles(this.files);
           this.value = "";
         });
-        if (state.attSection) loadAttMarks();
+        if (state.attSection && !isWeekendDay(state.attDate)) loadAttMarks();
+        else if (state.attSection) { var ab = $("attBody"); if (ab) ab.innerHTML = '<p class="muted" style="text-align:center;padding:1rem">🚫 التحضير مقفول في الإجازة الأسبوعية (الجمعة والسبت) — مفيش دراسة في اليوم ده.</p>'; }
         if (state.user.role === "teacher") paintLessonsPanel();
       }
 
@@ -1644,7 +1651,8 @@
           '<div class="muted small" style="padding-bottom:.4rem">' + esc(fmtDay(state.noorDate)) + "</div></div>";
         html += '<div class="card" style="margin-bottom:1rem"><p class="muted small" style="margin:0">📋 <b>رصد منفصل لنظام نور:</b> هذا الرصد خاص بك وحدك — لا يظهر للمعلمين ولا يؤثر في تحضيرهم ولا في تقاريرهم، ومستقل تمامًا عن جدول الحصص. اختار «اليوم كامل» أو أي حصة وارصدها لوحدها، علّم الطلاب واحفظ، ثم صدّر غياب اليوم كله من الزر تحت.</p></div>';
         html += '<div class="card" style="margin-bottom:1rem"><h3 style="margin:0 0 .6rem">الفترة — اختار اليوم كامل أو الحصة اللي هترصدها</h3><div id="noorPeriodBar"></div></div>';
-        html += '<div class="card" style="margin-bottom:1rem"><h2 style="margin-top:0">📥 استيراد جماعي — كشوف كل الشعب دفعة واحدة</h2>' +
+        if (isWeekendDay(state.noorDate)) html += '<div class="card" style="margin-bottom:1rem;text-align:center;padding:1.2rem"><h2 style="margin:0 0 .4rem">🚫 إجازة أسبوعية</h2><p class="muted" style="margin:0">رصد نور مقفول يوم الجمعة والسبت — مفيش دراسة. اختار يوم دراسي من التاريخ فوق.</p></div>';
+        else html += '<div class="card" style="margin-bottom:1rem"><h2 style="margin-top:0">📥 استيراد جماعي — كشوف كل الشعب دفعة واحدة</h2>' +
           '<p class="muted small" style="margin-top:-.4rem">اختار الفترة من الشريط اللي فوق الأول (اليوم كامل أو حصة معينة)، ثم اختار ملفات الحاضرين (Excel أو CSV) بتاعة الشعب كلها مرة واحدة — كل ملف هيتوزع على شعبته تلقائيًا من أسماء الطلاب، واللي في الملف حاضر والباقي غايب، ويتحفظ في رصد نور لليوم والفترة المختارين.</p>' +
           '<label class="btn btn-primary" for="noorBulkFile" style="cursor:pointer;margin:0">📥 اختيار الملفات…</label>' +
           '<input type="file" id="noorBulkFile" accept=".xlsx,.xls,.csv" multiple style="display:none">' +
@@ -1810,6 +1818,7 @@
       function paintNoorStudents() {
         var body = $("noorBody");
         if (!body) return;
+        if (isWeekendDay(state.noorDate)) { body.innerHTML = '<p class="muted" style="text-align:center;padding:1rem">🚫 رصد نور مقفول في الإجازة الأسبوعية (الجمعة والسبت) — مفيش دراسة في اليوم ده. اختار يوم دراسي من التاريخ فوق.</p>'; return; }
         var list = studentsOf(state.noorSection);
         if (!list.length) { body.innerHTML = '<p class="muted">لا يوجد طلاب في هذه الشعبة بعد.</p>'; return; }
         var html = '<div class="toolbar" style="margin-bottom:.7rem">' +
@@ -1817,18 +1826,6 @@
           '<label class="btn btn-ghost btn-sm" for="noorImportFile" style="cursor:pointer;margin:0">📥 استيراد الحاضرين من ملف (Excel)</label>' +
           '<input type="file" id="noorImportFile" accept=".xlsx,.xls,.csv" style="display:none">' +
           '<span class="muted small" id="noorCount"></span></div>';
-        if (isAdmin) {
-          /* Admin accounts see COUNTS only in the section view — no student names
-             on screen (user, 2026-12-04: «عرض اسماء الطلاب اللي تحت الشعب ملوش
-             لازمه»). Names live in the exported PDF/Excel files. */
-          var cp = 0, ca = 0;
-          list.forEach(function (s) { var m = state.attMarks[s.name]; if (m === "حاضر") cp++; else if (m === "غايب") ca++; });
-          html += '<div class="card" style="text-align:center;padding:1.1rem .8rem"><div style="display:flex;gap:1.4rem;justify-content:center;flex-wrap:wrap;font-size:1.05rem">' +
-            '<span>إجمالي الشعبة: <b>' + list.length + '</b></span>' +
-            '<span style="color:var(--present)">حاضر: <b>' + cp + '</b></span>' +
-            '<span style="color:var(--absent)">غايب: <b>' + ca + '</b></span>' +
-            '<span class="muted">لم يُسجَّل: <b>' + (list.length - cp - ca) + '</b></span></div></div>';
-        } else {
         html += '<ul class="student-list">';
         list.forEach(function (s, i) {
           var m = state.noorMarks[s.name];
@@ -1839,7 +1836,6 @@
             "</span></li>";
         });
         html += "</ul>";
-        }
         html += '<div class="save-bar">' +
           '<button type="button" class="btn btn-primary" id="saveNoor" style="min-height:3rem;padding-inline:1.6rem">' + (state.noorPeriod ? "حفظ رصد الحصة " + state.noorPeriod : "حفظ رصد اليوم كامل") + '</button>' +
           '<button type="button" class="btn btn-green" id="exportNoorBtn" style="min-height:3rem">تصدير غياب اليوم كله لنور (Excel)</button>' +
