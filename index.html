@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 4 ديسمبر 2026 — الإدارة: أعداد فقط في عرض الشعبة</div></footer>
+        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 4 ديسمبر 2026 — إزالة تاب حضور الطلاب من حسابات الإدارة</div></footer>
       </div>
     </div>
 
@@ -611,7 +611,7 @@
         $("whoRole").textContent = state.user.role === "admin"
           ? (state.user.name === "عبدالرحمن عقدي" ? "مدير المدرسة" : state.user.name === "عبدالله وهان" ? "وكيل المدرسة" : "إدارة")
           : "معلم";
-        state.tab = "students";
+        state.tab = state.user.role === "admin" ? (isNoorClerk() ? "noor" : "schoolday") : "students";
         state.attPeriod = null; state.attSubject = null;
         var mine = mySections();
         state.attSection = mine.length ? mine[0] : null;
@@ -622,7 +622,11 @@
 
       /* ================= Tabs ================= */
       function tabsFor() {
-        var t = [{ id: "students", label: "حضور الطلاب" }, { id: "sched", label: "📅 جدول الحصص" }];
+        /* Admin accounts have NO "حضور الطلاب" tab at all (user, 2026-12-04) —
+           their dashboard is reports and the school-day lists. */
+        var t = [];
+        if (state.user.role !== "admin") t.push({ id: "students", label: "حضور الطلاب" });
+        t.push({ id: "sched", label: "📅 جدول الحصص" });
         if (state.user.role === "teacher") t.push({ id: "myatt", label: "حضوري وغيابي" });
         if (state.user.role === "teacher") t.push({ id: "dayabs", label: "غياب اليوم" });
         if (state.user.role === "admin") {
@@ -637,7 +641,9 @@
         return t;
       }
       function renderTabs() {
-        $("tabs").innerHTML = tabsFor().map(function (t) {
+        var avail = tabsFor();
+        if (!avail.some(function (t) { return t.id === state.tab; })) state.tab = avail[0].id;
+        $("tabs").innerHTML = avail.map(function (t) {
           return '<button type="button" class="tab-btn' + (state.tab === t.id ? " active" : "") + '" data-tab="' + t.id + '">' + t.label + "</button>";
         }).join("");
         Array.prototype.forEach.call($("tabs").querySelectorAll("[data-tab]"), function (b) {
@@ -1599,7 +1605,7 @@
         return !!(state.user && state.user.role === "admin" && state.user.name === "خالد سعيد");
       }
       function renderNoor() {
-        if (!isNoorClerk()) { state.tab = "students"; renderTabs(); renderStudentAtt(); return; }
+        if (!isNoorClerk()) { state.tab = tabsFor()[0].id; renderTabs(); renderTab(); return; }
         if (!state.noorDate) state.noorDate = todayStr();
         if (!state.noorMarks) state.noorMarks = {};
         var secs = mySections();
@@ -3872,7 +3878,7 @@
             state.pendingShareImages = images;
             showShareNotice("📷 وصلتك صورة مشتركة — افتح أي شعبة واضغط «استيراد من صور» وهتتقرأ على طول", "shareImgNotice");
           }
-          if (sheets.length) {
+          if (sheets.length && state.user && state.user.role === "teacher") {
             if (state.tab !== "students") { state.tab = "students"; renderTabs(); renderTab(); }
             bulkImportFiles(sheets);
           }
