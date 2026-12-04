@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 4 ديسمبر 2026 — تعديل عرض الشعبة بيتنقل للحصص</div></footer>
+        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 4 ديسمبر 2026 — شعب المعلم حسب حصص اليوم</div></footer>
       </div>
     </div>
 
@@ -664,6 +664,21 @@
       }
 
       /* ================= Student attendance ================= */
+      /* Sections a teacher has lessons in on a given day, ordered by first period.
+         Returns null when the teacher has no timetable rows at all (caller falls
+         back to his assigned sections). */
+      function sectionsForDay(teacher, dayStr) {
+        var rows = SCHEDULE[teacher] || [];
+        if (!rows.length) return null;
+        var wd = weekdayIdx(dayStr);
+        if (wd < 0) return [];
+        var first = {};
+        rows.forEach(function (L) {
+          if (L[0] !== wd) return;
+          if (first[L[2]] === undefined || L[1] < first[L[2]]) first[L[2]] = L[1];
+        });
+        return Object.keys(first).sort(function (a, b) { return first[a] - first[b]; });
+      }
       function isWeekendDay(dayStr) {
         if (!dayStr) return false;
         var g = new Date(dayStr + "T12:00:00").getDay();
@@ -674,7 +689,14 @@
         stopVoiceRec(true);
         state.voice = null;
         var mine = mySections();
-        if (!state.attSection || mine.indexOf(state.attSection) < 0) state.attSection = mine[0] || null;
+        /* For teachers, the sections panel shows ONLY the sections he has lessons
+           in on the selected day — the rest disappear (user, 2026-12-04). */
+        var panelSecs = mine;
+        if (state.user.role === "teacher") {
+          var ds = sectionsForDay(state.user.name, state.attDate);
+          if (ds) panelSecs = ds;
+        }
+        if (!state.attSection || panelSecs.indexOf(state.attSection) < 0) state.attSection = panelSecs[0] || null;
         var html = '<div class="toolbar"><div class="field"><label for="attDate">اليوم</label>' +
           '<input type="date" id="attDate" value="' + state.attDate + '"></div>' +
           '<div class="muted small" style="padding-bottom:.4rem">' + esc(fmtDay(state.attDate)) + "</div></div>";
@@ -687,13 +709,14 @@
           '<div id="bulkResults"></div></div>';
         html += '<div class="att-layout">';
         html += '<aside class="sections-panel"><h3>' + (state.user.role === "admin" ? "الفصول" : "فصولي") + '</h3><ul class="section-list">';
-        mine.forEach(function (sec) {
+        panelSecs.forEach(function (sec) {
           html += '<li><button type="button" class="section-item' + (sec === state.attSection ? " active" : "") + '" data-sec="' + esc(sec) + '">' +
             '<span class="dot' + (studentsOf(sec).length ? "" : " none") + '"></span>' + esc(sec) +
             '<span class="cnt">' + studentsOf(sec).length + " طالب</span></button></li>";
         });
+        if (!panelSecs.length) html += '<li class="muted small" style="padding:.4rem .2rem">لا توجد حصص في هذا اليوم</li>';
         html += "</ul></aside>";
-        var attTitle = state.attSection ? esc(state.attSection) : "لا توجد فصول مسندة";
+        var attTitle = state.attSection ? esc(state.attSection) : (state.user.role === "teacher" ? "لا توجد حصص في هذا اليوم" : "لا توجد فصول مسندة");
         if (state.attPeriod) attTitle += " — الحصة " + state.attPeriod + (state.attSubject ? " · " + esc(state.attSubject) : "");
         html += '<div class="card" id="attMain"><h2>' + attTitle + '</h2><div id="attBody"><p class="muted">جارٍ تحميل حضور اليوم…</p></div></div>';
         html += "</div>";
@@ -707,8 +730,9 @@
           if (this.files && this.files.length) bulkImportFiles(this.files);
           this.value = "";
         });
-        if (state.attSection && !isWeekendDay(state.attDate)) loadAttMarks();
-        else if (state.attSection) { var ab = $("attBody"); if (ab) ab.innerHTML = '<p class="muted" style="text-align:center;padding:1rem">🚫 التحضير مقفول في الإجازة الأسبوعية (الجمعة والسبت) — مفيش دراسة في اليوم ده.</p>'; }
+        if (isWeekendDay(state.attDate)) { var ab = $("attBody"); if (ab) ab.innerHTML = '<p class="muted" style="text-align:center;padding:1rem">🚫 التحضير مقفول في الإجازة الأسبوعية (الجمعة والسبت) — مفيش دراسة في اليوم ده.</p>'; }
+        else if (state.attSection) loadAttMarks();
+        else { var ab2 = $("attBody"); if (ab2) ab2.innerHTML = '<p class="muted" style="text-align:center;padding:1rem">معندكش حصص في اليوم ده — الشعب اللي بتظهر لك هي اللي عندك فيها حصص في اليوم المختار بس. غيّر التاريخ فوق ليوم تاني.</p>'; }
         if (state.user.role === "teacher") paintLessonsPanel();
       }
 
