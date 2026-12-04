@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 4 ديسمبر 2026 — التحضير اليدوي: غير المعلَّم غايب تلقائيًا</div></footer>
+        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 4 ديسمبر 2026 — الإدارة: أعداد فقط في عرض الشعبة</div></footer>
       </div>
     </div>
 
@@ -831,7 +831,7 @@
             ? '<p class="muted small" style="margin:0 0 .6rem">تحضير <b>الحصة ' + state.attPeriod + (state.attSubject ? " — " + esc(state.attSubject) : "") + '</b> حسب جدول الحصص: علّم الحاضرين بس واضغط حفظ — <b>اللي مش متعلّم عليه هيتحسب غايب تلقائيًا</b>. وتقدر تفتح الحصة تاني وتعدّل أي حالة وتحفظ من جديد. أو ارفع ملف الحاضرين من Teams وسيتم اعتمادهم وتغييب الباقي.</p>'
             : '<p class="muted small" style="margin:0 0 .6rem">تحضير الشعبة لليوم كله من حسابك: علّم الحاضرين بس واضغط «حفظ الحضور» — <b>اللي مش متعلّم عليه هيتحسب غايب تلقائيًا</b>. وتقدر تعدّل أي حالة وتحفظ تاني في أي وقت.</p>')
           : (isAdmin
-            ? '<p class="muted small" style="margin:0 0 .6rem">👁️ <b>وضع المشاهدة للإدارة:</b> دي الحالات المسجّلة من المعلمين لهذه الشعبة في هذا اليوم. التحضير والتعليم يتم من حسابات المعلمين فقط — حساب الإدارة للإشراف والمتابعة والتقارير.</p>'
+            ? '<p class="muted small" style="margin:0 0 .6rem">👁️ <b>وضع الإدارة:</b> أعداد الشعبة في اليوم ده من غير أسماء — الأسماء موجودة جوه الملفات المصدّرة (PDF / Excel) من الأزرار اللي تحت. التحضير والتعليم يتم من حسابات المعلمين فقط.</p>'
             : "")) +
           '<div class="toolbar" style="margin-bottom:.7rem">' +
           (readOnly ? "" :
@@ -844,6 +844,18 @@
           '<button type="button" class="btn btn-ghost btn-sm" id="sectionPdfShare">📤 غياب الفصل PDF</button>' +
           (state.attPeriod ? '<button type="button" class="btn btn-ghost btn-sm" id="lessonPdf">📄 تصدير غياب الحصة PDF</button>' : '') +
           '<span class="muted small" id="attCount"></span></div>';
+        if (isAdmin) {
+          /* Admin accounts see COUNTS only in the section view — no student names
+             on screen (user, 2026-12-04: «عرض اسماء الطلاب اللي تحت الشعب ملوش
+             لازمه»). Names live in the exported PDF/Excel files. */
+          var cp = 0, ca = 0;
+          list.forEach(function (s) { var m = state.attMarks[s.name]; if (m === "حاضر") cp++; else if (m === "غايب") ca++; });
+          html += '<div class="card" style="text-align:center;padding:1.1rem .8rem"><div style="display:flex;gap:1.4rem;justify-content:center;flex-wrap:wrap;font-size:1.05rem">' +
+            '<span>إجمالي الشعبة: <b>' + list.length + '</b></span>' +
+            '<span style="color:var(--present)">حاضر: <b>' + cp + '</b></span>' +
+            '<span style="color:var(--absent)">غايب: <b>' + ca + '</b></span>' +
+            '<span class="muted">لم يُسجَّل: <b>' + (list.length - cp - ca) + '</b></span></div></div>';
+        } else {
         html += '<ul class="student-list">';
         list.forEach(function (s, i) {
           var m = state.attMarks[s.name];
@@ -861,6 +873,7 @@
             "</li>";
         });
         html += "</ul>";
+        }
         html += '<div class="save-bar">' +
           (readOnly ? "" : '<button type="button" class="btn btn-primary" id="saveAtt" style="min-height:3rem;padding-inline:1.6rem">' + (state.attPeriod ? "حفظ تحضير الحصة " + state.attPeriod : "حفظ الحضور") + '</button>') +
           '<button type="button" class="btn btn-green" id="exportSectionBtn" style="min-height:3rem">تصدير غياب الفصل (Excel)</button><span class="save-msg" id="attMsg"></span></div>';
@@ -1769,6 +1782,18 @@
           '<label class="btn btn-ghost btn-sm" for="noorImportFile" style="cursor:pointer;margin:0">📥 استيراد الحاضرين من ملف (Excel)</label>' +
           '<input type="file" id="noorImportFile" accept=".xlsx,.xls,.csv" style="display:none">' +
           '<span class="muted small" id="noorCount"></span></div>';
+        if (isAdmin) {
+          /* Admin accounts see COUNTS only in the section view — no student names
+             on screen (user, 2026-12-04: «عرض اسماء الطلاب اللي تحت الشعب ملوش
+             لازمه»). Names live in the exported PDF/Excel files. */
+          var cp = 0, ca = 0;
+          list.forEach(function (s) { var m = state.attMarks[s.name]; if (m === "حاضر") cp++; else if (m === "غايب") ca++; });
+          html += '<div class="card" style="text-align:center;padding:1.1rem .8rem"><div style="display:flex;gap:1.4rem;justify-content:center;flex-wrap:wrap;font-size:1.05rem">' +
+            '<span>إجمالي الشعبة: <b>' + list.length + '</b></span>' +
+            '<span style="color:var(--present)">حاضر: <b>' + cp + '</b></span>' +
+            '<span style="color:var(--absent)">غايب: <b>' + ca + '</b></span>' +
+            '<span class="muted">لم يُسجَّل: <b>' + (list.length - cp - ca) + '</b></span></div></div>';
+        } else {
         html += '<ul class="student-list">';
         list.forEach(function (s, i) {
           var m = state.noorMarks[s.name];
@@ -1779,6 +1804,7 @@
             "</span></li>";
         });
         html += "</ul>";
+        }
         html += '<div class="save-bar">' +
           '<button type="button" class="btn btn-primary" id="saveNoor" style="min-height:3rem;padding-inline:1.6rem">' + (state.noorPeriod ? "حفظ رصد الحصة " + state.noorPeriod : "حفظ رصد اليوم كامل") + '</button>' +
           '<button type="button" class="btn btn-green" id="exportNoorBtn" style="min-height:3rem">تصدير غياب اليوم كله لنور (Excel)</button>' +
