@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 3 ديسمبر 2026 — كشوف اليوم المدرسي للإدارة: التقرير الموحّد ورصد الحصص</div></footer>
+        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 4 ديسمبر 2026 — إزالة التحضير اليومي وكارت الـ3 مواد والتحضير الصوتي</div></footer>
       </div>
     </div>
 
@@ -806,21 +806,21 @@
         var list = studentsOf(state.attSection);
         if (!list.length) { body.innerHTML = '<p class="muted">لا يوجد طلاب في هذه الشعبة بعد.</p>'; return; }
         var isAdmin = !!(state.user && state.user.role === "admin");
-        var html = '<div id="ocrReviewBox"></div><div id="voiceBox"></div>' + (state.user && state.user.role === "teacher"
+        var readOnly = isAdmin || (state.user && state.user.role === "teacher" && !state.attPeriod);
+        var html = '<div id="ocrReviewBox"></div>' + (state.user && state.user.role === "teacher"
           ? (state.attPeriod
             ? '<p class="muted small" style="margin:0 0 .6rem">تحضير <b>الحصة ' + state.attPeriod + (state.attSubject ? " — " + esc(state.attSubject) : "") + '</b> حسب جدول الحصص: علّم طلاب الحصة واحفظ — الحفظ هنا بيحدّث ملخص يومك وتقرير المدير تلقائيًا. أو ارفع ملف الحاضرين من Teams وسيتم اعتمادهم وتغييب الباقي.</p>'
-            : '<p class="muted small" style="margin:0 0 .6rem">ورقة تحضيرك الخاصة: علّم طلابك في حصتك واحفظ — كل معلم له تحضيره لوحده، والمدير يقدر يشوف تحضيرك ده. أو ارفع ملف الحاضرين من Teams وسيتم اعتمادهم وتغييب الباقي تلقائيًا.</p>')
+            : '<p class="muted small" style="margin:0 0 .6rem">👁️ <b>نظرة عامة فقط:</b> دي حالة طلاب الشعبة دي من حصصك المرصودة في اليوم ده — التحضير اليومي اتشال، والتحضير بقى من الحصص بس: افتح حصتك من «📚 حصصك» فوق وعلّم منها.</p>')
           : (isAdmin
             ? '<p class="muted small" style="margin:0 0 .6rem">👁️ <b>وضع المشاهدة للإدارة:</b> دي الحالات المسجّلة من المعلمين لهذه الشعبة في هذا اليوم. التحضير والتعليم يتم من حسابات المعلمين فقط — حساب الإدارة للإشراف والمتابعة والتقارير.</p>'
             : "")) +
           '<div class="toolbar" style="margin-bottom:.7rem">' +
-          (isAdmin ? "" :
+          (readOnly ? "" :
             '<button type="button" class="btn btn-ghost btn-sm" id="allPresent">الكل حاضر</button>' +
             '<label class="btn btn-ghost btn-sm" for="importFile" style="cursor:pointer;margin:0">📥 استيراد الحاضرين من ملف (Excel)</label>' +
             '<input type="file" id="importFile" accept=".xlsx,.xls,.csv" style="display:none">' +
             '<label class="btn btn-ghost btn-sm" for="ocrFile" id="ocrLabel" style="cursor:pointer;margin:0">📷 استيراد من صور (سكرين شوت)</label>' +
-            '<input type="file" id="ocrFile" accept="image/*" multiple style="display:none">' +
-            '<button type="button" class="btn btn-ghost btn-sm" id="voiceBtn">🎤 تحضير صوتي</button>') +
+            '<input type="file" id="ocrFile" accept="image/*" multiple style="display:none">') +
           '<button type="button" class="btn btn-ghost btn-sm" id="exportPdf">📤 كشف PDF ومشاركة</button>' +
           '<button type="button" class="btn btn-ghost btn-sm" id="sectionPdfShare">📤 غياب الفصل PDF</button>' +
           (state.attPeriod ? '<button type="button" class="btn btn-ghost btn-sm" id="lessonPdf">📄 تصدير غياب الحصة PDF</button>' : '') +
@@ -829,7 +829,7 @@
         list.forEach(function (s, i) {
           var m = state.attMarks[s.name];
           html += '<li class="student-row"><span class="num">' + (i + 1) + '</span><span class="sname">' + esc(s.name) + "</span>" +
-            (isAdmin
+            (readOnly
               ? '<span class="mark-btns">' + (m === "حاضر"
                   ? '<span class="mark-btn on-present" style="pointer-events:none">حاضر</span>'
                   : (m === "غايب"
@@ -843,11 +843,11 @@
         });
         html += "</ul>";
         html += '<div class="save-bar">' +
-          (isAdmin ? "" : '<button type="button" class="btn btn-primary" id="saveAtt" style="min-height:3rem;padding-inline:1.6rem">' + (state.attPeriod ? "حفظ تحضير الحصة " + state.attPeriod : "حفظ الحضور") + '</button>') +
+          (readOnly ? "" : '<button type="button" class="btn btn-primary" id="saveAtt" style="min-height:3rem;padding-inline:1.6rem">' + (state.attPeriod ? "حفظ تحضير الحصة " + state.attPeriod : "حفظ الحضور") + '</button>') +
           '<button type="button" class="btn btn-green" id="exportSectionBtn" style="min-height:3rem">تصدير غياب الفصل (Excel)</button><span class="save-msg" id="attMsg"></span></div>';
         body.innerHTML = html;
         updateAttCount();
-        if (!isAdmin) {
+        if (!readOnly) {
           Array.prototype.forEach.call(body.querySelectorAll("[data-mark]"), function (b) {
             b.addEventListener("click", function () {
               state.attMarks[b.getAttribute("data-name")] = b.getAttribute("data-mark");
@@ -880,8 +880,6 @@
               importScreenshotFiles(sharedImgs);
             }
           });
-          var vb = $("voiceBtn");
-          if (vb) vb.addEventListener("click", openVoicePanel);
           $("saveAtt").addEventListener("click", saveAtt);
         }
         var ep = $("exportPdf");
@@ -3159,15 +3157,6 @@
             "</span></li>";
         });
         html += "</ul></div>";
-        if (d.multiAbsent.length) {
-          html += '<div class="card" style="margin-bottom:1rem;border:2px solid var(--absent)"><h2 style="color:var(--absent)">⚠ طلاب غائبون في 3 مواد أو أكثر — ' + d.multiAbsent.length + ' طالب</h2>' +
-            '<p class="muted small" style="margin-top:-.4rem">قسم خاص بالإدارة فقط — الطلاب مرتبون من الأكثر إلى الأقل، وكل طالب مجمع تحته المعلمون (المواد) اللي سجّلوه غايب.</p>';
-          d.multiAbsent.forEach(function (s) {
-            html += '<div class="absent-group"><h3>' + esc(s.name) + ' — ' + esc(s.section) + ' — غايب في ' + s.teachers.length + ' مواد</h3>' +
-              '<ul class="name-chips">' + s.teachers.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul></div>";
-          });
-          html += "</div>";
-        }
         html += '<div class="card"><h2>الطلاب الغائبون</h2>';
         if (d.absentStudents.length) {
           SECTIONS.forEach(function (sec) {
@@ -3228,11 +3217,6 @@
           { name: "الطلاب الغائبون", rows: studentRows, colWidths: [38, 26] },
           { name: "المعلمون الغائبون", rows: teacherRows, colWidths: [38] }
         ];
-        if (d.multiAbsent && d.multiAbsent.length) {
-          var multiRows = [["اسم الطالب", "الشعبة", "عدد المواد", "المعلمون (المواد)"]];
-          d.multiAbsent.forEach(function (s) { multiRows.push([s.name, s.section, String(s.teachers.length), s.teachers.join("، ")]); });
-          sheets.push({ name: "غايب في 3 مواد فأكثر", rows: multiRows, colWidths: [38, 26, 12, 60] });
-        }
         var blob = buildXlsxBlob(sheets);
         downloadBlob(blob, "غياب-" + day + ".xlsx");
         toast("تم تنزيل ملف الغياب اليومي");
