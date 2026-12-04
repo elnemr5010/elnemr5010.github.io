@@ -337,7 +337,7 @@
           <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 9 12 4 2 9l10 5 10-5z"/><path d="M6 11.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-4.5"/><path d="M22 9v5"/></svg>
         </div>
         <h1>ثانوية منارات المجد الأهلية</h1>
-        <p class="sub">نظام الحضور والغياب — تسجيل الدخول</p>
+        
         <div class="login-err" id="loginErr"></div>
         <div class="field">
           <label for="loginName">الاسم</label>
@@ -360,7 +360,7 @@
           </div>
           <div>
             <div class="school">ثانوية منارات المجد الأهلية</div>
-            <div style="color:var(--header-dim);font-size:.85rem;font-weight:600">نظام الحضور والغياب المركزي</div>
+            
           </div>
           <div class="who">
             <span class="name" id="whoName"></span>
@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 4 ديسمبر 2026 — بدون ملحوظات: الصفحات نضيفة</div></footer>
+        <!-- إصدار الموقع: 4 ديسمبر 2026 — صفحات أنضف: التكرارات اتشالت -->
       </div>
     </div>
 
@@ -783,7 +783,7 @@
           var active = state.attSection === L[2];
           return '<button type="button" class="btn ' + (active ? "btn-primary" : "btn-ghost") + ' btn-sm" data-lesson="' + i + '" style="margin:0 0 .45rem .45rem;text-align:start">' +
             "الحصة " + L[1] + " · " + esc(L[3]) + " · " + esc(L[2]) +
-            (isDone ? ' <span style="color:var(--present);font-weight:800">✓ تم التحضير</span>' : ' <span class="muted">— لم تُحضَّر بعد</span>') + "</button>";
+            (isDone ? ' <span style="color:var(--present);font-weight:800">✓ تم التحضير</span>' : '') + "</button>";
         }).join("");
         Array.prototype.forEach.call(box.querySelectorAll("[data-lesson]"), function (b) {
           b.addEventListener("click", function () {
