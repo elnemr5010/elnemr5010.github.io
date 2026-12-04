@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 4 ديسمبر 2026 — صفحات أنضف: التكرارات اتشالت -->
+        <!-- إصدار الموقع: 4 ديسمبر 2026 — فصولي اتشالت: التنقل من الحصص بس -->
       </div>
     </div>
 
@@ -724,15 +724,21 @@
           '<label class="btn btn-primary" for="bulkFile" style="cursor:pointer;margin:0">📥 اختيار الملفات…</label>' +
           '<input type="file" id="bulkFile" accept=".xlsx,.xls,.csv" multiple style="display:none">' +
           '<div id="bulkResults"></div></div>';
-        html += '<div class="att-layout">';
-        html += '<aside class="sections-panel"><h3>' + (state.user.role === "admin" ? "الفصول" : "فصولي") + '</h3><ul class="section-list">';
-        panelSecs.forEach(function (sec) {
-          html += '<li><button type="button" class="section-item' + (sec === state.attSection ? " active" : "") + '" data-sec="' + esc(sec) + '">' +
-            '<span class="dot' + (studentsOf(sec).length ? "" : " none") + '"></span>' + esc(sec) +
-            '<span class="cnt">' + studentsOf(sec).length + " طالب</span></button></li>";
-        });
-        if (!panelSecs.length) html += '<li class="muted small" style="padding:.4rem .2rem">لا توجد حصص في هذا اليوم</li>';
-        html += "</ul></aside>";
+        /* Teachers no longer get the «فصولي» sections panel (user, 2026-12-04):
+           tapping a lesson chip above selects its section, so the list was pure
+           duplication. Teacher navigation = the lessons panel only. */
+        html += '<div class="att-layout"' + (state.user.role === "teacher" ? ' style="grid-template-columns:1fr"' : "") + '>';
+        if (state.user.role !== "teacher") {
+          html += '<aside class="sections-panel"><h3>' + (state.user.role === "admin" ? "الفصول" : "فصولي") + '</h3><ul class="section-list">';
+          panelSecs.forEach(function (sec) {
+            html += '<li><button type="button" class="section-item' + (sec === state.attSection ? " active" : "") + '" data-sec="' + esc(sec) + '">' +
+              '<span class="dot' + (studentsOf(sec).length ? "" : " none") + '"></span>' + esc(sec) +
+              '<span class="cnt">' + studentsOf(sec).length + " طالب</span></button></li>";
+          });
+          if (!panelSecs.length) html += '<li class="muted small" style="padding:.4rem .2rem">لا توجد حصص في هذا اليوم</li>';
+          html += "</ul></aside>";
+        }
+
         var attTitle = state.attSection ? esc(state.attSection) : (state.user.role === "teacher" ? "لا توجد حصص في هذا اليوم" : "لا توجد فصول مسندة");
         if (state.attPeriod) attTitle += " — الحصة " + state.attPeriod + (state.attSubject ? " · " + esc(state.attSubject) : "");
         html += '<div class="card" id="attMain"><h2>' + attTitle + '</h2><div id="attBody"><p class="muted">جارٍ تحميل حضور اليوم…</p></div></div>';
@@ -788,7 +794,7 @@
         Array.prototype.forEach.call(box.querySelectorAll("[data-lesson]"), function (b) {
           b.addEventListener("click", function () {
             var L = lessons[Number(b.getAttribute("data-lesson"))];
-            state.attSection = L[2]; state.attPeriod = null; state.attSubject = null;
+            state.attSection = L[2]; state.attPeriod = L[1]; state.attSubject = L[3];
             renderStudentAtt();
           });
         });
