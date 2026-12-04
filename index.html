@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 4 ديسمبر 2026 — باب واحد: التحضير من عرض الشعبة بس</div></footer>
+        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 4 ديسمبر 2026 — حصتين في نفس الشعبة: كل حصة لوحدها</div></footer>
       </div>
     </div>
 
@@ -697,6 +697,20 @@
           if (ds) panelSecs = ds;
         }
         if (!state.attSection || panelSecs.indexOf(state.attSection) < 0) state.attSection = panelSecs[0] || null;
+        /* Multi-lesson sections (user, 2026-12-04: a student may attend one of the
+           teacher's two lessons in a section and miss the other) are marked PER
+           LESSON from inside the same section view: whenever such a section is
+           open, one of its lessons is always the active sheet. Single-lesson
+           sections keep the simple whole-day sheet (attPeriod stays null). */
+        if (state.user.role === "teacher" && state.attSection && !isWeekendDay(state.attDate)) {
+          var secLessons = lessonsFor(state.user.name, state.attDate).filter(function (L) { return L[2] === state.attSection; });
+          if (secLessons.length > 1) {
+            var curL = null;
+            secLessons.forEach(function (L) { if (L[1] === state.attPeriod) curL = L; });
+            if (!curL) curL = secLessons[0];
+            state.attPeriod = curL[1]; state.attSubject = curL[3];
+          } else { state.attPeriod = null; state.attSubject = null; }
+        }
         var html = '<div class="toolbar"><div class="field"><label for="attDate">اليوم</label>' +
           '<input type="date" id="attDate" value="' + state.attDate + '"></div>' +
           '<div class="muted small" style="padding-bottom:.4rem">' + esc(fmtDay(state.attDate)) + "</div></div>";
@@ -896,7 +910,17 @@
         if (!list.length) { body.innerHTML = '<p class="muted">لا يوجد طلاب في هذه الشعبة بعد.</p>'; return; }
         var isAdmin = !!(state.user && state.user.role === "admin");
         var readOnly = isAdmin;
-        var html = '<div id="ocrReviewBox"></div>' + (state.user && state.user.role === "teacher"
+        var switcherHtml = "";
+        if (state.user && state.user.role === "teacher" && state.attPeriod) {
+          var mySecLessons = lessonsFor(state.user.name, state.attDate).filter(function (L) { return L[2] === state.attSection; });
+          if (mySecLessons.length > 1) {
+            switcherHtml = '<div class="toolbar" style="margin-bottom:.6rem"><span class="muted small" style="align-self:center">عندك ' + mySecLessons.length + ' حصص في الشعبة دي النهاردة — حضّر كل حصة لوحدها:</span>' +
+              mySecLessons.map(function (L) {
+                return '<button type="button" class="btn ' + (state.attPeriod === L[1] ? "btn-primary" : "btn-ghost") + ' btn-sm" data-period="' + L[1] + '" data-subject="' + esc(L[3]) + '">الحصة ' + L[1] + " — " + esc(L[3]) + "</button>";
+              }).join("") + "</div>";
+          }
+        }
+        var html = '<div id="ocrReviewBox"></div>' + switcherHtml + (state.user && state.user.role === "teacher"
           ? (state.attPeriod
             ? '<p class="muted small" style="margin:0 0 .6rem">تحضير <b>الحصة ' + state.attPeriod + (state.attSubject ? " — " + esc(state.attSubject) : "") + '</b> حسب جدول الحصص: علّم الحاضرين بس واضغط حفظ — <b>اللي مش متعلّم عليه هيتحسب غايب تلقائيًا</b>. وتقدر تفتح الحصة تاني وتعدّل أي حالة وتحفظ من جديد. أو ارفع ملف الحاضرين من Teams وسيتم اعتمادهم وتغييب الباقي.</p>'
             : '<p class="muted small" style="margin:0 0 .6rem">تحضير الشعبة لليوم كله من حسابك: علّم الحاضرين بس واضغط «حفظ الحضور» — <b>اللي مش متعلّم عليه هيتحسب غايب تلقائيًا</b>، والحفظ بيتحفظ لحصصك كلها في الشعبة دي النهاردة وبيسمّع في حساب الإدارة على طول. وتقدر تعدّل أي حالة وتحفظ تاني في أي وقت.</p>')
@@ -950,6 +974,13 @@
         body.innerHTML = html;
         updateAttCount();
         if (!readOnly) {
+          Array.prototype.forEach.call(body.querySelectorAll("[data-period]"), function (b) {
+            b.addEventListener("click", function () {
+              state.attPeriod = Number(b.getAttribute("data-period"));
+              state.attSubject = b.getAttribute("data-subject");
+              renderStudentAtt();
+            });
+          });
           Array.prototype.forEach.call(body.querySelectorAll("[data-mark]"), function (b) {
             b.addEventListener("click", function () {
               state.attMarks[b.getAttribute("data-name")] = b.getAttribute("data-mark");
