@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 4 ديسمبر 2026 — حساب المعلم أخف: PDF بس وبدون استيراد صور</div></footer>
+        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 4 ديسمبر 2026 — بدون ملحوظات: الصفحات نضيفة</div></footer>
       </div>
     </div>
 
@@ -721,7 +721,6 @@
         if (state.user.role === "teacher") html += '<div id="lessonsPanel" style="margin-bottom:1rem"></div>';
         if (state.user.role === "teacher" && isWeekendDay(state.attDate)) html += '<div class="card" style="margin-bottom:1rem;text-align:center;padding:1.2rem"><h2 style="margin:0 0 .4rem">🚫 إجازة أسبوعية</h2><p class="muted" style="margin:0">اليوم ده جمعة/سبت — مفيش دراسة، والتحضير والاستيراد مقفولين. اختار يوم دراسي (الأحد–الخميس) من التاريخ فوق.</p></div>';
         else if (state.user.role === "teacher") html += '<div class="card" style="margin-bottom:1rem"><h2 style="margin-top:0">📥 استيراد جماعي — كشوف فصولك كلها مرة واحدة</h2>' +
-          '<p class="muted small" style="margin-top:-.4rem">اختار ملفات الحاضرين (Excel أو CSV) بتاعة فصولك كلها مرة واحدة — كل ملف فيه الاسم الأول والأخير — والموقع هيتعرف على فصل كل ملف من أسماء الطلاب، ويعلّم اللي في الملف حاضر والباقي غايب، ويحفظ تلقائيًا لليوم المختار فوق.</p>' +
           '<label class="btn btn-primary" for="bulkFile" style="cursor:pointer;margin:0">📥 اختيار الملفات…</label>' +
           '<input type="file" id="bulkFile" accept=".xlsx,.xls,.csv" multiple style="display:none">' +
           '<div id="bulkResults"></div></div>';
@@ -829,7 +828,7 @@
           html += "</tr>";
         }
         html += "</tbody></table></div>";
-        html += '<div class="save-bar"><span class="muted small">إجمالي حصص الشعبة أسبوعيًا: <b>' + total + '</b> حصة — جدول ثابت من جداول المدرسة الرسمية (الأحد–الخميس).</span>' +
+        html += '<div class="save-bar"><span class="muted small">إجمالي حصص الشعبة أسبوعيًا: <b>' + total + '</b> حصة</span>' +
           '<button type="button" class="btn btn-ghost btn-sm" id="printSched" style="margin-inline-start:auto">🖨 طباعة الجدول</button></div></div>';
         $("tabContent").innerHTML = html;
         Array.prototype.forEach.call(document.querySelectorAll("[data-sched]"), function (b) {
@@ -849,7 +848,7 @@
           }
           h += "</tr>";
         }
-        h += '</table><p class="pr-foot">جدول ثابت من جداول الحصص الرسمية للمدرسة — الأحد إلى الخميس.</p>';
+        h += '</table>';
         $("printArea").innerHTML = h;
         window.print();
       }
@@ -918,7 +917,7 @@
         if (state.user && state.user.role === "teacher" && state.attPeriod) {
           var mySecLessons = lessonsFor(state.user.name, state.attDate).filter(function (L) { return L[2] === state.attSection; });
           if (mySecLessons.length > 1) {
-            switcherHtml = '<div class="toolbar" style="margin-bottom:.6rem"><span class="muted small" style="align-self:center">عندك ' + mySecLessons.length + ' حصص في الشعبة دي النهاردة — حضّر كل حصة لوحدها:</span>' +
+            switcherHtml = '<div class="toolbar" style="margin-bottom:.6rem">' +
               mySecLessons.map(function (L) {
                 return '<button type="button" class="btn ' + (state.attPeriod === L[1] ? "btn-primary" : "btn-ghost") + ' btn-sm" data-period="' + L[1] + '" data-subject="' + esc(L[3]) + '">الحصة ' + L[1] + " — " + esc(L[3]) + "</button>";
               }).join("") + "</div>";
@@ -926,10 +925,10 @@
         }
         var html = '<div id="ocrReviewBox"></div>' + switcherHtml + (state.user && state.user.role === "teacher"
           ? (state.attPeriod
-            ? '<p class="muted small" style="margin:0 0 .6rem">تحضير <b>الحصة ' + state.attPeriod + (state.attSubject ? " — " + esc(state.attSubject) : "") + '</b> حسب جدول الحصص: علّم الحاضرين بس واضغط حفظ — <b>اللي مش متعلّم عليه هيتحسب غايب تلقائيًا</b>. وتقدر تفتح الحصة تاني وتعدّل أي حالة وتحفظ من جديد. أو ارفع ملف الحاضرين من Teams وسيتم اعتمادهم وتغييب الباقي.</p>'
+            ? ""
             : "")
           : (isAdmin
-            ? '<p class="muted small" style="margin:0 0 .6rem">👁️ <b>وضع الإدارة:</b> أعداد الشعبة في اليوم ده من غير أسماء — الأسماء موجودة جوه الملفات المصدّرة (PDF / Excel) من الأزرار اللي تحت. التحضير والتعليم يتم من حسابات المعلمين فقط.</p>'
+            ? ""
             : "")) +
           '<div class="toolbar" style="margin-bottom:.7rem">' +
           (readOnly ? "" :
@@ -1748,11 +1747,9 @@
         var html = '<div class="toolbar"><div class="field"><label for="noorDate">اليوم</label>' +
           '<input type="date" id="noorDate" value="' + state.noorDate + '"></div>' +
           '<div class="muted small" style="padding-bottom:.4rem">' + esc(fmtDay(state.noorDate)) + "</div></div>";
-        html += '<div class="card" style="margin-bottom:1rem"><p class="muted small" style="margin:0">📋 <b>رصد منفصل لنظام نور:</b> هذا الرصد خاص بك وحدك — لا يظهر للمعلمين ولا يؤثر في تحضيرهم ولا في تقاريرهم، ومستقل تمامًا عن جدول الحصص. اختار «اليوم كامل» أو أي حصة وارصدها لوحدها، علّم الطلاب واحفظ، ثم صدّر غياب اليوم كله من الزر تحت.</p></div>';
         html += '<div class="card" style="margin-bottom:1rem"><h3 style="margin:0 0 .6rem">الفترة — اختار اليوم كامل أو الحصة اللي هترصدها</h3><div id="noorPeriodBar"></div></div>';
         if (isWeekendDay(state.noorDate)) html += '<div class="card" style="margin-bottom:1rem;text-align:center;padding:1.2rem"><h2 style="margin:0 0 .4rem">🚫 إجازة أسبوعية</h2><p class="muted" style="margin:0">رصد نور مقفول يوم الجمعة والسبت — مفيش دراسة. اختار يوم دراسي من التاريخ فوق.</p></div>';
         else html += '<div class="card" style="margin-bottom:1rem"><h2 style="margin-top:0">📥 استيراد جماعي — كشوف كل الشعب دفعة واحدة</h2>' +
-          '<p class="muted small" style="margin-top:-.4rem">اختار الفترة من الشريط اللي فوق الأول (اليوم كامل أو حصة معينة)، ثم اختار ملفات الحاضرين (Excel أو CSV) بتاعة الشعب كلها مرة واحدة — كل ملف هيتوزع على شعبته تلقائيًا من أسماء الطلاب، واللي في الملف حاضر والباقي غايب، ويتحفظ في رصد نور لليوم والفترة المختارين.</p>' +
           '<label class="btn btn-primary" for="noorBulkFile" style="cursor:pointer;margin:0">📥 اختيار الملفات…</label>' +
           '<input type="file" id="noorBulkFile" accept=".xlsx,.xls,.csv" multiple style="display:none">' +
           '<div id="noorBulkResults"></div></div>';
@@ -2217,7 +2214,6 @@
       function renderDayAbs() {
         if (!state.dayAbsDate) state.dayAbsDate = todayStr();
         $("tabContent").innerHTML = '<div class="card"><h2>غياب اليوم — كل فصولي في ملف واحد</h2>' +
-          '<p class="muted small" style="margin-top:0">هنا بيظهر كل الطلاب اللي غيّبتهم في أي فصل في اليوم المختار — وفي نهاية اليوم صدّرهم كلهم في ملف واحد، Excel أو PDF، على اختيارك.</p>' +
           '<div class="toolbar"><label class="small muted" for="dayAbsDate">اليوم</label>' +
           '<input type="date" id="dayAbsDate" value="' + state.dayAbsDate + '">' +
           '<span class="muted small">' + esc(fmtDay(state.dayAbsDate)) + '</span></div>' +
@@ -2374,7 +2370,6 @@
       function renderSchoolDay() {
         if (!state.sdDate) state.sdDate = todayStr();
         $("tabContent").innerHTML = '<div class="card"><h2>📋 كشوف اليوم المدرسي — ملفات للإدارة</h2>' +
-          '<p class="muted small" style="margin-top:0">الكشوف دي بتتحسب من الحصص التي رصدها جميع المعلمين في اليوم المختار، وبتتصدّر كملفات ملوّنة جاهزة للتنزيل أو المشاركة — أسماء الطلاب لا تظهر على الشاشة، الأسماء داخل الملفات فقط.</p>' +
           '<div class="toolbar"><label class="small muted" for="sdDate">اليوم</label>' +
           '<input type="date" id="sdDate" value="' + state.sdDate + '">' +
           '<span class="muted small">' + esc(fmtDay(state.sdDate)) + '</span>' +
@@ -2512,7 +2507,7 @@
             (pnames.length
               ? '<div style="margin-top:.45rem;display:flex;gap:.4rem;flex-wrap:wrap">' + pnames.map(function (t) {
                   return '<span class="pr-chip">⏳ ' + esc(t) + ': ' + pd.pend[t] + ' حصص لسه</span>';
-                }).join("") + '</div><p class="muted small" style="margin:.4rem 0 0">الحصص اللي لسه مترصدتش مش بتدخل في الكشوف إلا بعد رصدها.</p>'
+                }).join("") + '</div>'
               : ' — <b style="color:#1e7d32">كل الحصص اترصدت ✅</b>') +
             '</div>';
         }
@@ -2531,7 +2526,7 @@
             '<button type="button" class="btn btn-primary btn-sm" data-sd-pdf="' + kk + '"' + (n ? "" : " disabled") + '>📤 PDF ملوّن ومشاركة</button>' +
             '<button type="button" class="btn btn-green btn-sm" data-sd-xlsx="' + kk + '"' + (n ? "" : " disabled") + '>⬇ تنزيل Excel</button>' +
             '</span></div>' +
-            '<p class="muted small" style="margin:.35rem 0 0">' + SD_SUB[kk] + '</p>' + extra + '</div>';
+            extra + '</div>';
         });
         body.innerHTML = html;
         var allBtn = $("sdAllBtn");
@@ -3316,7 +3311,7 @@
         });
         if (!items.length) return "";
         var h = '<div class="card" style="margin-bottom:1rem"><h2>📚 تحضير الحصص حسب الجدول — يوم ' + DAY_NAMES[w] + '</h2>' +
-          '<p class="muted small" style="margin-top:-.4rem">كل معلم وحصصه المجدولة في هذا اليوم، وكم حصة منها اتحضّرت بنظام التحضير لكل حصة.</p><ul class="summary-list">';
+          '<ul class="summary-list">';
         items.forEach(function (it) {
           h += '<li class="summary-row"><span class="sname">' + esc(it.name) + '</span><span class="figures">' +
             (it.done === it.total
@@ -3389,7 +3384,6 @@
           return '<option value="' + n + '"' + (state.repAbsMin === n ? " selected" : "") + '>' + n + '+ يوم</option>';
         }).join("");
         $("tabContent").innerHTML = '<div class="card"><h2>متابعة غياب الطلاب — المتكرر غيابهم</h2>' +
-          '<p class="muted small" style="margin-top:0">الطلاب اللي اتسجلوا غايب في الفترة المختارة، مرتبين من الأكثر غيابًا — ودوس على اسم أي طالب عشان تشوف أيام غيابه ومين غيّبه في كل يوم.</p>' +
           '<div class="toolbar">' +
           '<label class="small muted">من</label><input type="date" id="repAbsFrom" value="' + state.repAbsFrom + '">' +
           '<label class="small muted">إلى</label><input type="date" id="repAbsTo" value="' + state.repAbsTo + '">' +
@@ -3713,7 +3707,7 @@
           '<div class="field"><label for="npRole">الدور</label><select id="npRole"><option value="teacher">معلم</option><option value="admin">إدارة</option></select></div>' +
           '<button type="button" class="btn btn-primary" id="npAdd">إضافة</button></div>' +
           '<p class="save-msg" id="npMsg"></p>' +
-          '<p class="muted small">بعد الإضافة، افتح تبويب «كلمات المرور والشُّعب المسندة» لإسناد الشُّعب لهذا الشخص.</p></div>';
+          '</div>';
         $("npAdd").addEventListener("click", function () {
           var msg = $("npMsg");
           var name = $("npName").value.trim(), pass = $("npPass").value.trim();
