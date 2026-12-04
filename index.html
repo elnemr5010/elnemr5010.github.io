@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 4 ديسمبر 2026 — كشوف اليوم: الغائبون والجزئي والحاضرون -->
+        <!-- إصدار الموقع: 4 ديسمبر 2026 — كشوف اليوم: الغائبون والحضور الجزئي فقط -->
       </div>
     </div>
 
@@ -2500,9 +2500,8 @@
         var html = '<div class="toolbar" style="margin:.4rem 0 .8rem">' +
           '<span class="pr-chip a">غائبون كل الحصص: ' + lists.absent.length + '</span>' +
           '<span class="pr-chip">حضور جزئي: ' + lists.partial.length + '</span>' +
-          '<span class="pr-chip p">حاضرون كل الحصص: ' + lists.present.length + '</span>' +
           '<span class="pr-chip">طلاب لهم حصص مرصودة: ' + covered + ' من ' + state.students.length + '</span></div>';
-        html += '<div style="margin-bottom:.8rem"><button type="button" class="btn btn-primary" id="sdAllBtn" style="width:100%">📤 تقرير اليوم الكامل — الثلاثة كشوف في ملف PDF واحد ملوّن</button></div>';
+        html += '<div style="margin-bottom:.8rem"><button type="button" class="btn btn-primary" id="sdAllBtn" style="width:100%">📤 تقرير اليوم الكامل — كشفا الغياب والحضور الجزئي في ملف PDF واحد ملوّن</button></div>';
         var pd = sdPending();
         if (pd && pd.total) {
           var pnames = Object.keys(pd.pend).sort(function (a, b) { return pd.pend[b] - pd.pend[a]; });
@@ -2515,7 +2514,7 @@
               : ' — <b style="color:#1e7d32">كل الحصص اترصدت ✅</b>') +
             '</div>';
         }
-        ["absent", "partial", "present"].forEach(function (kk) {
+        ["absent", "partial"].forEach(function (kk) {
           var n = sdFiltered(kk).length;
           var extra = "";
           if (kk === "absent") {
@@ -2728,10 +2727,9 @@
         var y = 240;
         var boxes = [
           { t: "غائبون في كل الحصص", n: fl.absent.length, c: "#b3261e", bg: "#fdecec" },
-          { t: "حضور جزئي", n: fl.partial.length, c: "#b45309", bg: "#fdf3e3" },
-          { t: "حاضرون في كل الحصص", n: fl.present.length, c: "#1e7d32", bg: "#e7f5e9" }
+          { t: "حضور جزئي", n: fl.partial.length, c: "#b45309", bg: "#fdf3e3" }
         ];
-        var bw = (W - 2 * M - 2 * 24) / 3;
+        var bw = (W - 2 * M - 24) / 2;
         boxes.forEach(function (b, i) {
           var x = W - M - (i + 1) * bw - i * 24;
           ctx.fillStyle = b.bg; rr(ctx, x, y, bw, 128, 14); ctx.fill();
@@ -2757,10 +2755,9 @@
         ctx.fillStyle = "#ffffff"; ctx.font = "700 25px Cairo, sans-serif";
         ctx.textAlign = "right"; ctx.fillText("الشعبة", cols[0] - 16, y + 38);
         ctx.textAlign = "center";
-        ctx.fillText("غائب كل الحصص", 636, y + 38);
-        ctx.fillText("حضور جزئي", 456, y + 38);
-        ctx.fillText("حاضر كل الحصص", 276, y + 38);
-        ctx.fillText("المشمولون", 125, y + 38);
+        ctx.fillText("غائب كل الحصص", 700, y + 38);
+        ctx.fillText("حضور جزئي", 460, y + 38);
+        ctx.fillText("المشمولون", 220, y + 38);
         y += 56;
         SECTIONS.forEach(function (sec, i) {
           var a = cnt(fl.absent, sec), p = cnt(fl.partial, sec), pr = cnt(fl.present, sec);
@@ -2769,23 +2766,21 @@
           ctx.fillStyle = "#1c2733"; ctx.font = "400 25px Cairo, sans-serif";
           ctx.textAlign = "right"; ctx.fillText(sec, cols[0] - 16, y + 34);
           ctx.textAlign = "center";
-          ctx.fillText(String(a), 636, y + 34);
-          ctx.fillText(String(p), 456, y + 34);
-          ctx.fillText(String(pr), 276, y + 34);
-          ctx.fillText(String(a + p + pr), 125, y + 34);
+          ctx.fillText(String(a), 700, y + 34);
+          ctx.fillText(String(p), 460, y + 34);
+          ctx.fillText(String(a + p + pr), 220, y + 34);
           y += 50;
         });
         ctx.fillStyle = "#fdf6e0"; ctx.fillRect(M, y, W - 2 * M, 54);
         ctx.fillStyle = "#16283F"; ctx.font = "700 26px Cairo, sans-serif";
         ctx.textAlign = "right"; ctx.fillText("الإجمالي", cols[0] - 16, y + 37);
         ctx.textAlign = "center";
-        ctx.fillText(String(fl.absent.length), 636, y + 37);
-        ctx.fillText(String(fl.partial.length), 456, y + 37);
-        ctx.fillText(String(fl.present.length), 276, y + 37);
-        ctx.fillText(String(covered), 125, y + 37);
+        ctx.fillText(String(fl.absent.length), 700, y + 37);
+        ctx.fillText(String(fl.partial.length), 460, y + 37);
+        ctx.fillText(String(covered), 220, y + 37);
         y += 90;
         ctx.fillStyle = "#5a6a7a"; ctx.font = "400 23px Cairo, sans-serif"; ctx.textAlign = "right";
-        ctx.fillText("يلي هذا الملخص الكشوف الثلاثة بالتفصيل: الغائبون في كل الحصص، ثم الحضور الجزئي، ثم الحاضرون في كل الحصص.", W - M, y);
+        ctx.fillText("يلي هذا الملخص كشفا الغياب بالتفصيل: الغائبون في كل الحصص، ثم الحضور الجزئي.", W - M, y);
         return canvas;
       }
       function exportSchoolDayAll() {
@@ -2798,9 +2793,7 @@
           .then(function () { return sdBuildPages("absent", fl.absent, day); })
           .then(function (pa) {
             return sdBuildPages("partial", fl.partial, day).then(function (pp) {
-              return sdBuildPages("present", fl.present, day).then(function (pr) {
-                return [sdSummaryCanvas(fl, day)].concat(pa, pp, pr);
-              });
+              return [sdSummaryCanvas(fl, day)].concat(pa, pp);
             });
           })
           .then(function (pages) { return sdPagesToPdf(pages); })
