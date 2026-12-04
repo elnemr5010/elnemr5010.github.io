@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 4 ديسمبر 2026 — إصلاح قراءة ملفات Teams في الاستيراد</div></footer>
+        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 4 ديسمبر 2026 — التحضير اليدوي: غير المعلَّم غايب تلقائيًا</div></footer>
       </div>
     </div>
 
@@ -825,11 +825,11 @@
         var list = studentsOf(state.attSection);
         if (!list.length) { body.innerHTML = '<p class="muted">لا يوجد طلاب في هذه الشعبة بعد.</p>'; return; }
         var isAdmin = !!(state.user && state.user.role === "admin");
-        var readOnly = isAdmin || (state.user && state.user.role === "teacher" && !state.attPeriod);
+        var readOnly = isAdmin;
         var html = '<div id="ocrReviewBox"></div>' + (state.user && state.user.role === "teacher"
           ? (state.attPeriod
-            ? '<p class="muted small" style="margin:0 0 .6rem">تحضير <b>الحصة ' + state.attPeriod + (state.attSubject ? " — " + esc(state.attSubject) : "") + '</b> حسب جدول الحصص: علّم طلاب الحصة واحفظ — الحفظ هنا بيحدّث ملخص يومك وتقرير المدير تلقائيًا. أو ارفع ملف الحاضرين من Teams وسيتم اعتمادهم وتغييب الباقي.</p>'
-            : '<p class="muted small" style="margin:0 0 .6rem">👁️ <b>نظرة عامة فقط:</b> دي حالة طلاب الشعبة دي من حصصك المرصودة في اليوم ده — التحضير اليومي اتشال، والتحضير بقى من الحصص بس: افتح حصتك من «📚 حصصك» فوق وعلّم منها.</p>')
+            ? '<p class="muted small" style="margin:0 0 .6rem">تحضير <b>الحصة ' + state.attPeriod + (state.attSubject ? " — " + esc(state.attSubject) : "") + '</b> حسب جدول الحصص: علّم الحاضرين بس واضغط حفظ — <b>اللي مش متعلّم عليه هيتحسب غايب تلقائيًا</b>. وتقدر تفتح الحصة تاني وتعدّل أي حالة وتحفظ من جديد. أو ارفع ملف الحاضرين من Teams وسيتم اعتمادهم وتغييب الباقي.</p>'
+            : '<p class="muted small" style="margin:0 0 .6rem">تحضير الشعبة لليوم كله من حسابك: علّم الحاضرين بس واضغط «حفظ الحضور» — <b>اللي مش متعلّم عليه هيتحسب غايب تلقائيًا</b>. وتقدر تعدّل أي حالة وتحفظ تاني في أي وقت.</p>')
           : (isAdmin
             ? '<p class="muted small" style="margin:0 0 .6rem">👁️ <b>وضع المشاهدة للإدارة:</b> دي الحالات المسجّلة من المعلمين لهذه الشعبة في هذا اليوم. التحضير والتعليم يتم من حسابات المعلمين فقط — حساب الإدارة للإشراف والمتابعة والتقارير.</p>'
             : "")) +
@@ -1485,8 +1485,9 @@
         var day = state.attDate, sec = state.attSection, per = state.attPeriod, sub = state.attSubject, me = state.user.name;
         var rows = [];
         list.forEach(function (s) {
-          var m = state.attMarks[s.name];
-          if (m) rows.push({ day: day, student_name: s.name, section: sec, teacher_name: me, period: per, subject: sub, status: m });
+          /* Manual marking rule (user, 2026-12-04): the teacher marks only the few
+             present students; on save, everyone not marked counts as غايب. */
+          rows.push({ day: day, student_name: s.name, section: sec, teacher_name: me, period: per, subject: sub, status: state.attMarks[s.name] || "غايب" });
         });
         if (!rows.length) { msg.className = "save-msg err"; msg.textContent = "لم يتم تسجيل أي طالب بعد."; return; }
         btn.disabled = true; msg.className = "save-msg"; msg.textContent = "جارٍ الحفظ…";
@@ -1542,8 +1543,7 @@
         if (state.user && state.user.role === "teacher" && state.attPeriod) { saveLessonAtt(btn, msg, list); return; }
         var rows = [];
         list.forEach(function (s) {
-          var m = state.attMarks[s.name];
-          if (m) rows.push({ day: state.attDate, kind: "student", person_name: s.name, section: state.attSection, status: m });
+          rows.push({ day: state.attDate, kind: "student", person_name: s.name, section: state.attSection, status: state.attMarks[s.name] || "غايب" });
         });
         if (!rows.length) { msg.className = "save-msg err"; msg.textContent = "لم يتم تسجيل أي طالب بعد."; return; }
         btn.disabled = true; msg.className = "save-msg"; msg.textContent = "جارٍ الحفظ…";
@@ -1553,9 +1553,7 @@
         var srows = [];
         if (state.user && state.user.role === "teacher") {
           list.forEach(function (s) {
-            if (state.attMarks[s.name]) {
-              srows.push({ day: state.attDate, student_name: s.name, section: state.attSection, teacher_name: state.user.name, status: state.attMarks[s.name] });
-            }
+            srows.push({ day: state.attDate, student_name: s.name, section: state.attSection, teacher_name: state.user.name, status: state.attMarks[s.name] || "غايب" });
           });
         }
         var saveChain;
