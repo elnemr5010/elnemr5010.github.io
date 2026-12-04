@@ -1417,8 +1417,12 @@
               routed[best.sec] = true;
               return persistDaySheet(best.sec, marks).then(function () {
                 lines.push({ ok: true, text: "✓ " + file.name + " ← " + best.sec + ": حاضر " + present + " — غايب " + (list.length - present) + " — اتحفظ ✓" + dup });
-              }).catch(function () {
-                lines.push({ ok: false, text: "✗ " + file.name + " ← " + best.sec + ": اتعرف على الفصل بس الحفظ فشل — حاول تاني." });
+              }).catch(function (err) {
+                if (err && err.message === "weekend-day") {
+                  lines.push({ ok: false, text: "✗ " + file.name + " ← " + best.sec + ": اليوم المختار فوق إجازة أسبوعية (جمعة/سبت) فالحفظ اتمنع — غيّر التاريخ فوق ليوم الحصص نفسه واستورد تاني." });
+                } else {
+                  lines.push({ ok: false, text: "✗ " + file.name + " ← " + best.sec + ": اتعرف على الفصل بس الحفظ فشل — حاول تاني." });
+                }
               });
             }).catch(function () {
               lines.push({ ok: false, text: "✗ " + file.name + " — تعذّرت قراءته (اتأكد إنه Excel أو CSV سليم)." });
@@ -1691,8 +1695,12 @@
               routed[best.sec] = true;
               return noorPersistSheet(best.sec, marks).then(function () {
                 lines.push({ ok: true, text: "✓ " + file.name + " ← " + best.sec + " (" + perLabel + "): حاضر " + present + " — غايب " + (list.length - present) + " — اتحفظ في رصد نور ✓" + dup });
-              }).catch(function () {
-                lines.push({ ok: false, text: "✗ " + file.name + " ← " + best.sec + ": اتعرف على الفصل بس الحفظ فشل — حاول تاني." });
+              }).catch(function (err) {
+                if (err && err.message === "weekend-day") {
+                  lines.push({ ok: false, text: "✗ " + file.name + " ← " + best.sec + ": اليوم المختار فوق إجازة أسبوعية (جمعة/سبت) فالحفظ اتمنع — غيّر التاريخ فوق ليوم الحصص نفسه واستورد تاني." });
+                } else {
+                  lines.push({ ok: false, text: "✗ " + file.name + " ← " + best.sec + ": اتعرف على الفصل بس الحفظ فشل — حاول تاني." });
+                }
               });
             }).catch(function () {
               lines.push({ ok: false, text: "✗ " + file.name + " — تعذّرت قراءته (اتأكد إنه Excel أو CSV سليم)." });
