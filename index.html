@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 4 ديسمبر 2026 — فصولي اتشالت: التنقل من الحصص بس -->
+        <!-- إصدار الموقع: 4 ديسمبر 2026 — غياب الفصل بقى PDF -->
       </div>
     </div>
 
@@ -976,7 +976,7 @@
         }
         html += '<div class="save-bar">' +
           (readOnly ? "" : '<button type="button" class="btn btn-primary" id="saveAtt" style="min-height:3rem;padding-inline:1.6rem">' + (state.attPeriod ? "حفظ تحضير الحصة " + state.attPeriod : "حفظ الحضور") + '</button>') +
-          '<button type="button" class="btn btn-green" id="exportSectionBtn" style="min-height:3rem">تصدير غياب الفصل (Excel)</button><span class="save-msg" id="attMsg"></span></div>';
+          '<button type="button" class="btn btn-green" id="exportSectionBtn" style="min-height:3rem">تصدير غياب الفصل (PDF)</button><span class="save-msg" id="attMsg"></span></div>';
         body.innerHTML = html;
         updateAttCount();
         if (!readOnly) {
@@ -1028,7 +1028,7 @@
         if (sps) sps.addEventListener("click", exportSectionAbsencePdf);
         var lp = $("lessonPdf");
         if (lp) lp.addEventListener("click", exportCurrentLessonPdf);
-        $("exportSectionBtn").addEventListener("click", exportSectionExcel);
+        $("exportSectionBtn").addEventListener("click", exportSectionAbsencePdf);
         if (state.ocrReview && state.ocrReview.sec === state.attSection && state.ocrReview.day === state.attDate) paintOcrReview();
         if (state.voice && (state.voice.sec !== state.attSection || state.voice.day !== state.attDate)) { stopVoiceRec(true); state.voice = null; }
         if (state.voice) paintVoicePanel();
