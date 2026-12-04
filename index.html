@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 4 ديسمبر 2026 — منع التحضير والاستيراد في الجمعة والسبت</div></footer>
+        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 4 ديسمبر 2026 — إصلاح قراءة ملفات Teams في الاستيراد</div></footer>
       </div>
     </div>
 
@@ -981,12 +981,24 @@
       function readImportRows(file) {
         return new Promise(function (resolve, reject) {
           if (/\.csv$/i.test(file.name)) {
-            var rd = new FileReader();
-            rd.onload = function () {
-              resolve(String(rd.result || "").split(/\r?\n/).map(function (line) { return line.split(/[,;\t]/); }));
+            /* Teams exports its attendance CSVs as UTF-16LE. Reading them with the
+               browser default (UTF-8) turns the names into garbage on some devices,
+               so no name ever matches and the import silently saves nothing.
+               Decode by the byte-order mark instead — it is always right. */
+            var rdc = new FileReader();
+            rdc.onload = function () {
+              try {
+                var bytes = new Uint8Array(rdc.result);
+                var enc = "utf-8";
+                if (bytes.length >= 2 && bytes[0] === 0xFF && bytes[1] === 0xFE) enc = "utf-16le";
+                else if (bytes.length >= 2 && bytes[0] === 0xFE && bytes[1] === 0xFF) enc = "utf-16be";
+                var txt = new TextDecoder(enc).decode(bytes);
+                if (txt.indexOf("\u0000") >= 0 && enc === "utf-8") txt = new TextDecoder("utf-16le").decode(bytes);
+                resolve(String(txt || "").split(/\r?\n/).map(function (line) { return line.split(/[,;\t]/); }));
+              } catch (e) { reject(e); }
             };
-            rd.onerror = reject;
-            rd.readAsText(file);
+            rdc.onerror = reject;
+            rdc.readAsArrayBuffer(file);
           } else {
             if (typeof XLSX === "undefined") { reject(new Error("xlsx-missing")); return; }
             var rd2 = new FileReader();
