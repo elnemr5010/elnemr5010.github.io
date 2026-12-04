@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 4 ديسمبر 2026 — إزالة التحضير اليومي وكارت الـ3 مواد والتحضير الصوتي</div></footer>
+        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 4 ديسمبر 2026 — منع التحضير والاستيراد في الجمعة والسبت</div></footer>
       </div>
     </div>
 
@@ -387,6 +387,25 @@
 
       function api(path, opts) {
         opts = opts || {};
+        /* Weekend guard (2026-12-04): no attendance write may land on a Friday or
+           Saturday — the school week is Sunday–Thursday. Any POST whose rows carry
+           a weekend "day" is rejected before it reaches the database, with a clear
+           message, so a wrong-date import or marking can no longer pollute a
+           holiday. Reads and day-less writes (people/students) are unaffected. */
+        if (opts.method === "POST" && opts.body !== undefined) {
+          var wRows = Array.isArray(opts.body) ? opts.body : [opts.body];
+          var wBad = null;
+          wRows.forEach(function (r) {
+            if (r && r.day) {
+              var g = new Date(r.day + "T12:00:00").getDay();
+              if (g === 5 || g === 6) wBad = r.day;
+            }
+          });
+          if (wBad) {
+            toast("اليوم ده إجازة أسبوعية (الجمعة والسبت) — التحضير والاستيراد مقفولين فيه", true);
+            return Promise.reject(new Error("weekend-day"));
+          }
+        }
         var headers = { apikey: SB_KEY, Authorization: "Bearer " + SB_KEY };
         if (opts.body !== undefined) headers["Content-Type"] = "application/json";
         if (opts.prefer) headers["Prefer"] = opts.prefer;
