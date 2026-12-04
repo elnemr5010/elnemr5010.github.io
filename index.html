@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 4 ديسمبر 2026 -->
+        <!-- إصدار الموقع: 4 ديسمبر 2026 — كشوف اليوم: الغائبون والجزئي والحاضرون -->
       </div>
     </div>
 
@@ -2499,7 +2499,6 @@
         }
         var html = '<div class="toolbar" style="margin:.4rem 0 .8rem">' +
           '<span class="pr-chip a">غائبون كل الحصص: ' + lists.absent.length + '</span>' +
-          '<span class="pr-chip">كل الغائبين: ' + lists.allabs.length + '</span>' +
           '<span class="pr-chip">حضور جزئي: ' + lists.partial.length + '</span>' +
           '<span class="pr-chip p">حاضرون كل الحصص: ' + lists.present.length + '</span>' +
           '<span class="pr-chip">طلاب لهم حصص مرصودة: ' + covered + ' من ' + state.students.length + '</span></div>';
@@ -2516,7 +2515,7 @@
               : ' — <b style="color:#1e7d32">كل الحصص اترصدت ✅</b>') +
             '</div>';
         }
-        ["absent", "allabs", "partial", "present"].forEach(function (kk) {
+        ["absent", "partial", "present"].forEach(function (kk) {
           var n = sdFiltered(kk).length;
           var extra = "";
           if (kk === "absent") {
