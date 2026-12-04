@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 4 ديسمبر 2026 — شريط أعداد الكشوف بقى رقمين -->
+        <!-- إصدار الموقع: 4 ديسمبر 2026 — تنبيه رصد للمعلم وبحث طالب للإدارة -->
       </div>
     </div>
 
@@ -471,7 +471,7 @@
       var state = {
         people: [], students: [], user: null,
         tab: "students",
-        attDate: todayStr(), attSection: null, attMarks: {}, attTouched: {}, attLoadedDay: "", attLoadedSection: "", attPeriod: null, attSubject: null, repLessons: null, dayAbsLessons: null, schedSection: null,
+        attDate: todayStr(), attSection: null, attMarks: {}, attTouched: {}, attLoadedDay: "", attLoadedSection: "", attPeriod: null, attSubject: null, autoPickDay: "", stuSearchStudent: null, repLessons: null, dayAbsLessons: null, schedSection: null,
         tchDate: todayStr(), tchMarks: {}, tchLoadedDay: "", tchFocus: null, tchStudents: null, tchStuDate: todayStr(),
         repDate: todayStr(), repRows: null, repSubject: null, repLoadedDay: "",
         repAbsFrom: "2026-11-18", repAbsTo: todayStr(), repAbsMin: 2, repAbsSection: "", repAbsStudent: null, repAbsData: null,
@@ -639,6 +639,7 @@
              tab covers its ground — lists, coverage and the combined PDF. */
           t.push({ id: "schoolday", label: "📋 كشوف اليوم المدرسي" });
           t.push({ id: "repeat", label: "متابعة الغياب" });
+          t.push({ id: "stusearch", label: "🔍 بحث طالب" });
           if (isNoorClerk()) t.push({ id: "noor", label: "📋 رصد نور" });
         }
         if (state.user.role === "admin") t.push({ id: "admin", label: "الإدارة" });
@@ -663,6 +664,7 @@
         else if (state.tab === "report") renderReport();
         else if (state.tab === "schoolday") renderSchoolDay();
         else if (state.tab === "repeat") renderRepeatAbs();
+        else if (state.tab === "stusearch") renderStudentSearch();
         else if (state.tab === "noor") renderNoor();
         else if (state.tab === "history") renderHistory();
         else if (state.tab === "admin") renderAdmin();
@@ -719,7 +721,7 @@
         var html = '<div class="toolbar"><div class="field"><label for="attDate">اليوم</label>' +
           '<input type="date" id="attDate" value="' + state.attDate + '"></div>' +
           '<div class="muted small" style="padding-bottom:.4rem">' + esc(fmtDay(state.attDate)) + "</div></div>";
-        if (state.user.role === "teacher") html += '<div id="lessonsPanel" style="margin-bottom:1rem"></div>';
+        if (state.user.role === "teacher") html += '<div id="attBanner"></div><div id="lessonsPanel" style="margin-bottom:1rem"></div>';
         if (state.user.role === "teacher" && isWeekendDay(state.attDate)) html += '<div class="card" style="margin-bottom:1rem;text-align:center;padding:1.2rem"><h2 style="margin:0 0 .4rem">🚫 إجازة أسبوعية</h2><p class="muted" style="margin:0">اليوم ده جمعة/سبت — مفيش دراسة، والتحضير والاستيراد مقفولين. اختار يوم دراسي (الأحد–الخميس) من التاريخ فوق.</p></div>';
         else if (state.user.role === "teacher") html += '<div class="card" style="margin-bottom:1rem"><h2 style="margin-top:0">📥 استيراد جماعي — كشوف فصولك كلها مرة واحدة</h2>' +
           '<label class="btn btn-primary" for="bulkFile" style="cursor:pointer;margin:0">📥 اختيار الملفات…</label>' +
@@ -782,6 +784,23 @@
       function paintLessonChips(lessons, done) {
         var box = $("lessonChips");
         if (!box) return;
+        /* Late-teacher banner + smart open (user, 2026-12-04): if the teacher
+           still has unmarked lessons on the selected day, a warning banner
+           shows above the panel, and the first time he opens that day the
+           sheet jumps to his first unmarked lesson's section. A manual chip
+           click cancels the auto-jump for that day. */
+        var pending = lessons.filter(function (L) { return !done[L[1]]; });
+        var bn = $("attBanner");
+        if (bn) bn.innerHTML = pending.length ? '<div class="card" style="margin:0 0 1rem;border:2px solid #b45309;background:#fdf3e3;padding:.8rem 1rem"><strong>⚠️ عندك ' + pending.length + (pending.length === 1 ? " حصة" : pending.length === 2 ? " حصتين" : " حصص") + ' في اليوم ده لسه مترصدتش</strong></div>' : "";
+        if (pending.length && state.autoPickDay !== state.attDate) {
+          state.autoPickDay = state.attDate;
+          var firstP = pending[0];
+          if (firstP[2] !== state.attSection) {
+            state.attSection = firstP[2]; state.attPeriod = firstP[1]; state.attSubject = firstP[3];
+            renderStudentAtt();
+            return;
+          }
+        }
         /* One door (user, 2026-12-04): marking happens ONLY in the section view.
            This panel is a read-only overview of today's lessons in order; clicking
            a lesson just opens its section below — no separate lesson sheets. */
@@ -796,6 +815,7 @@
           b.addEventListener("click", function () {
             var L = lessons[Number(b.getAttribute("data-lesson"))];
             state.attSection = L[2]; state.attPeriod = L[1]; state.attSubject = L[3];
+            state.autoPickDay = state.attDate;
             renderStudentAtt();
           });
         });
@@ -3487,6 +3507,75 @@
         downloadBlob(blob, "متابعة-الغياب-" + state.repAbsFrom + "-" + state.repAbsTo + ".xlsx");
         toast("تم تنزيل ملف متابعة الغياب");
       }
+      /* ================= Admin quick student search (user, 2026-12-04) ================= */
+      function renderStudentSearch() {
+        if (state.stuSearchStudent) { renderStudentSearchDetail(); return; }
+        $("tabContent").innerHTML = '<div class="card"><h2 style="margin-top:0">🔍 بحث طالب</h2>' +
+          '<div class="field"><label for="stuQ">اسم الطالب</label><input id="stuQ" style="width:100%" placeholder="اكتب جزء من الاسم…"></div>' +
+          '<div id="stuResults" style="margin-top:.8rem"></div></div>';
+        var q = $("stuQ");
+        q.focus();
+        q.addEventListener("input", function () { paintStudentSearchResults(this.value); });
+      }
+      function paintStudentSearchResults(v) {
+        var box = $("stuResults");
+        if (!box) return;
+        var nq = normName(v || "");
+        if (nq.length < 2) { box.innerHTML = ""; return; }
+        var hits = state.students.filter(function (st) { return normName(st.name).indexOf(nq) >= 0; }).slice(0, 30);
+        if (!hits.length) { box.innerHTML = '<p class="muted" style="margin:0">لا يوجد طالب بالاسم ده.</p>'; return; }
+        box.innerHTML = hits.map(function (st) {
+          return '<button type="button" class="btn btn-ghost btn-sm stu-hit" data-name="' + esc(st.name) + '" data-section="' + esc(st.section) + '" style="margin:0 0 .45rem .45rem;text-align:start">' + esc(st.name) + " · " + esc(st.section) + "</button>";
+        }).join("");
+        Array.prototype.forEach.call(box.querySelectorAll(".stu-hit"), function (b) {
+          b.addEventListener("click", function () {
+            state.stuSearchStudent = { name: b.getAttribute("data-name"), section: b.getAttribute("data-section") };
+            renderStudentSearch();
+          });
+        });
+      }
+      function renderStudentSearchDetail() {
+        var sel = state.stuSearchStudent;
+        $("tabContent").innerHTML = '<div class="card"><button type="button" class="btn btn-ghost btn-sm" id="stuBack">→ رجوع للبحث</button>' +
+          '<h2 style="margin:.6rem 0 .3rem">' + esc(sel.name) + "</h2>" +
+          '<p class="muted small" style="margin:0 0 .8rem">' + esc(sel.section) + ' — سجل الغياب من بداية التتبع (18/11/2026)</p><div id="stuDetail"><p class="muted">جارٍ التحميل…</p></div></div>';
+        $("stuBack").addEventListener("click", function () { state.stuSearchStudent = null; renderStudentSearch(); });
+        var nm = encodeURIComponent(sel.name), ab = encodeURIComponent("غايب");
+        Promise.all([
+          api("lesson_marks?select=day,period,subject,teacher_name&student_name=eq." + nm + "&status=eq." + ab + "&day=gte.2026-11-18&order=day.desc,period.asc&limit=2000"),
+          api("subject_marks?select=day,teacher_name&student_name=eq." + nm + "&status=eq." + ab + "&day=gte.2026-11-18&limit=2000")
+        ]).then(function (res) {
+          var box = $("stuDetail");
+          if (!box || state.tab !== "stusearch") return;
+          var lrows = res[0] || [], srows = res[1] || [];
+          var byDay = {}, lt = {};
+          lrows.forEach(function (r) {
+            (byDay[r.day] = byDay[r.day] || { lessons: [], sheet: [] }).lessons.push(r);
+            lt[r.day + "|" + r.teacher_name] = true;
+          });
+          srows.forEach(function (r) {
+            if (lt[r.day + "|" + r.teacher_name]) return;
+            (byDay[r.day] = byDay[r.day] || { lessons: [], sheet: [] }).sheet.push(r.teacher_name);
+          });
+          var days = Object.keys(byDay).sort().reverse();
+          if (!days.length) { box.innerHTML = '<p class="muted" style="margin:0">الطالب ده مفيش له غياب مرصود 🎉</p>'; return; }
+          var blocks = days.map(function (d) {
+            var e = byDay[d];
+            var badges = e.lessons.map(function (r) { return '<span class="pr-badge a" style="margin:0 0 .3rem .3rem">الحصة ' + r.period + " · " + esc(r.subject) + " (" + esc(r.teacher_name) + ")</span>"; });
+            e.sheet.forEach(function (t) { badges.push('<span class="pr-badge a" style="margin:0 0 .3rem .3rem">تحضير يومي (' + esc(t) + ")</span>"); });
+            return '<div style="border:1px solid var(--border,#e5e7eb);border-radius:10px;padding:.7rem .9rem;margin-bottom:.6rem">' +
+              '<div style="font-weight:800;margin-bottom:.35rem">📅 ' + esc(fmtDay(d)) + ' <span class="muted small">— غاب في ' + badges.length + (badges.length === 1 ? " حصة" : " حصص") + "</span></div>" +
+              "<div>" + badges.join("") + "</div></div>";
+          }).join("");
+          box.innerHTML = '<div class="toolbar" style="margin-bottom:.8rem"><span class="pr-chip a">أيام الغياب: ' + days.length + "</span>" +
+            '<span class="pr-chip">حصص الغياب: ' + lrows.length + "</span>" +
+            '<span class="pr-chip">آخر يوم غاب: ' + esc(fmtDay(days[0])) + "</span></div>" + blocks;
+        }).catch(function () {
+          var box = $("stuDetail");
+          if (box) box.innerHTML = '<p style="color:var(--absent);font-weight:700">تعذّر تحميل سجل الطالب.</p>';
+        });
+      }
+
       function renderRepeatStudent() {
         var sel = state.repAbsStudent;
         var e = (state.repAbsData || []).filter(function (x) { return x.name === sel.name && x.section === sel.section; })[0];
