@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 4 ديسمبر 2026 — جدول الحصص للإدارة بس</div></footer>
+        <footer class="app-footer"><div class="gold-line"></div>ثانوية منارات المجد الأهلية — نظام الحضور والغياب المركزي<div class="muted small" style="margin-top:.3rem">إصدار الموقع: 4 ديسمبر 2026 — حساب المعلم أخف: PDF بس وبدون استيراد صور</div></footer>
       </div>
     </div>
 
@@ -927,7 +927,7 @@
         var html = '<div id="ocrReviewBox"></div>' + switcherHtml + (state.user && state.user.role === "teacher"
           ? (state.attPeriod
             ? '<p class="muted small" style="margin:0 0 .6rem">تحضير <b>الحصة ' + state.attPeriod + (state.attSubject ? " — " + esc(state.attSubject) : "") + '</b> حسب جدول الحصص: علّم الحاضرين بس واضغط حفظ — <b>اللي مش متعلّم عليه هيتحسب غايب تلقائيًا</b>. وتقدر تفتح الحصة تاني وتعدّل أي حالة وتحفظ من جديد. أو ارفع ملف الحاضرين من Teams وسيتم اعتمادهم وتغييب الباقي.</p>'
-            : '<p class="muted small" style="margin:0 0 .6rem">تحضير الشعبة لليوم كله من حسابك: علّم الحاضرين بس واضغط «حفظ الحضور» — <b>اللي مش متعلّم عليه هيتحسب غايب تلقائيًا</b>، والحفظ بيتحفظ لحصصك كلها في الشعبة دي النهاردة وبيسمّع في حساب الإدارة على طول. وتقدر تعدّل أي حالة وتحفظ تاني في أي وقت.</p>')
+            : "")
           : (isAdmin
             ? '<p class="muted small" style="margin:0 0 .6rem">👁️ <b>وضع الإدارة:</b> أعداد الشعبة في اليوم ده من غير أسماء — الأسماء موجودة جوه الملفات المصدّرة (PDF / Excel) من الأزرار اللي تحت. التحضير والتعليم يتم من حسابات المعلمين فقط.</p>'
             : "")) +
@@ -935,11 +935,8 @@
           (readOnly ? "" :
             '<button type="button" class="btn btn-ghost btn-sm" id="allPresent">الكل حاضر</button>' +
             '<label class="btn btn-ghost btn-sm" for="importFile" style="cursor:pointer;margin:0">📥 استيراد الحاضرين من ملف (Excel)</label>' +
-            '<input type="file" id="importFile" accept=".xlsx,.xls,.csv" style="display:none">' +
-            '<label class="btn btn-ghost btn-sm" for="ocrFile" id="ocrLabel" style="cursor:pointer;margin:0">📷 استيراد من صور (سكرين شوت)</label>' +
-            '<input type="file" id="ocrFile" accept="image/*" multiple style="display:none">') +
+            '<input type="file" id="importFile" accept=".xlsx,.xls,.csv" style="display:none">') +
           '<button type="button" class="btn btn-ghost btn-sm" id="exportPdf">📤 كشف PDF ومشاركة</button>' +
-          '<button type="button" class="btn btn-ghost btn-sm" id="sectionPdfShare">📤 غياب الفصل PDF</button>' +
           (state.attPeriod ? '<button type="button" class="btn btn-ghost btn-sm" id="lessonPdf">📄 تصدير غياب الحصة PDF</button>' : '') +
           '<span class="muted small" id="attCount"></span></div>';
         if (isAdmin) {
@@ -2264,7 +2261,6 @@
           '<span class="pr-chip a" style="font-size:.95rem">إجمالي الغائبون عندك: ' + totalAbsent + '</span>' +
           '<span class="pr-chip">فصول سجّلتها: ' + groups.length + '</span>';
         if (totalAbsent) {
-          html += '<button type="button" class="btn btn-green btn-sm" id="dayAbsExcel">⬇ تصدير Excel</button>' +
             '<button type="button" class="btn btn-ghost btn-sm" id="dayAbsPdf">📤 تصدير PDF ومشاركة</button>';
         }
         html += '</div>';
