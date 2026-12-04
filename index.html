@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 4 ديسمبر 2026 — كشوف اليوم: الغائبون والحضور الجزئي فقط -->
+        <!-- إصدار الموقع: 4 ديسمبر 2026 — شريط أعداد الكشوف بقى رقمين -->
       </div>
     </div>
 
@@ -2499,8 +2499,7 @@
         }
         var html = '<div class="toolbar" style="margin:.4rem 0 .8rem">' +
           '<span class="pr-chip a">غائبون كل الحصص: ' + lists.absent.length + '</span>' +
-          '<span class="pr-chip">حضور جزئي: ' + lists.partial.length + '</span>' +
-          '<span class="pr-chip">طلاب لهم حصص مرصودة: ' + covered + ' من ' + state.students.length + '</span></div>';
+          '<span class="pr-chip">حضور جزئي: ' + lists.partial.length + '</span></div>';
         html += '<div style="margin-bottom:.8rem"><button type="button" class="btn btn-primary" id="sdAllBtn" style="width:100%">📤 تقرير اليوم الكامل — كشفا الغياب والحضور الجزئي في ملف PDF واحد ملوّن</button></div>';
         var pd = sdPending();
         if (pd && pd.total) {
