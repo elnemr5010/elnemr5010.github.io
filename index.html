@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 4 ديسمبر 2026 — تنبيه رصد للمعلم وبحث طالب للإدارة -->
+        <!-- إصدار الموقع: 6 ديسمبر 2026 — غياب الطلاب لكل معلم للإدارة وزر تحميل مباشر -->
       </div>
     </div>
 
@@ -640,6 +640,7 @@
           t.push({ id: "schoolday", label: "📋 كشوف اليوم المدرسي" });
           t.push({ id: "repeat", label: "متابعة الغياب" });
           t.push({ id: "stusearch", label: "🔍 بحث طالب" });
+          t.push({ id: "teachabs", label: "👨‍🏫 غياب الطلاب لكل معلم" });
           if (isNoorClerk()) t.push({ id: "noor", label: "📋 رصد نور" });
         }
         if (state.user.role === "admin") t.push({ id: "admin", label: "الإدارة" });
@@ -665,6 +666,7 @@
         else if (state.tab === "schoolday") renderSchoolDay();
         else if (state.tab === "repeat") renderRepeatAbs();
         else if (state.tab === "stusearch") renderStudentSearch();
+        else if (state.tab === "teachabs") renderTeacherAbs();
         else if (state.tab === "noor") renderNoor();
         else if (state.tab === "history") renderHistory();
         else if (state.tab === "admin") renderAdmin();
@@ -2546,6 +2548,7 @@
             '<span class="pr-chip ' + (kk === "absent" || kk === "allabs" ? "a" : kk === "present" ? "p" : "") + '">' + n + ' طالب' + (state.sdSection ? " في الشعبة المختارة" : "") + '</span>' +
             '<span style="margin-inline-start:auto;display:flex;gap:.45rem;flex-wrap:wrap">' +
             '<button type="button" class="btn btn-primary btn-sm" data-sd-pdf="' + kk + '"' + (n ? "" : " disabled") + '>📤 PDF ملوّن ومشاركة</button>' +
+            (kk === "absent" ? '<button type="button" class="btn btn-ghost btn-sm" data-sd-dl="absent"' + (n ? "" : " disabled") + '>⬇️ تحميل PDF ملوّن بدون مشاركة</button>' : "") +
             '</span></div>' +
             extra + '</div>';
         });
@@ -2554,6 +2557,9 @@
         if (allBtn) allBtn.addEventListener("click", exportSchoolDayAll);
         Array.prototype.forEach.call(body.querySelectorAll("[data-sd-pdf]"), function (b) {
           b.addEventListener("click", function () { exportSchoolDayPdf(b.getAttribute("data-sd-pdf")); });
+        });
+        Array.prototype.forEach.call(body.querySelectorAll("[data-sd-dl]"), function (b) {
+          b.addEventListener("click", function () { exportSchoolDayPdfDownload(b.getAttribute("data-sd-dl")); });
         });
         Array.prototype.forEach.call(body.querySelectorAll("[data-sd-xlsx]"), function (b) {
           b.addEventListener("click", function () { exportSchoolDayExcel(b.getAttribute("data-sd-xlsx")); });
@@ -2721,6 +2727,24 @@
         toast("جاري تجهيز الـPDF الملوّن…");
         sdColorPdfBlob(key, vis, day)
           .then(function (blob) { return sharePdfBlob(blob, "كشف " + SD_TITLES[key] + " " + day + ".pdf", SD_TITLES[key] + " — " + day); })
+          .catch(function () { toast("تعذّر تجهيز الـPDF — حاول مجددًا", true); });
+      }
+      function downloadBlobSilent(blob, filename) {
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url; a.download = filename;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+      }
+      /* Direct colored-PDF download of a school-day list with NO share UI at all
+         (user, 2026-12-06): same file as the share button, downloaded silently. */
+      function exportSchoolDayPdfDownload(key) {
+        var day = state.sdDate;
+        var vis = sdFiltered(key);
+        if (!vis.length) { toast("لا يوجد طلاب في هذا الكشف", true); return; }
+        toast("جاري تجهيز الـPDF الملوّن…");
+        sdColorPdfBlob(key, vis, day)
+          .then(function (blob) { downloadBlobSilent(blob, "كشف " + SD_TITLES[key] + " " + day + ".pdf"); toast("تم تنزيل الكشف PDF"); })
           .catch(function () { toast("تعذّر تجهيز الـPDF — حاول مجددًا", true); });
       }
       /* ---- Combined day report: summary page + the three lists in one PDF ---- */
@@ -3506,6 +3530,57 @@
         ]);
         downloadBlob(blob, "متابعة-الغياب-" + state.repAbsFrom + "-" + state.repAbsTo + ".xlsx");
         toast("تم تنزيل ملف متابعة الغياب");
+      }
+      /* ================= Admin: student absences per teacher (user, 2026-12-06) ================= */
+      function renderTeacherAbs() {
+        if (!state.taDate) state.taDate = todayStr();
+        var tlist = teachers().map(function (p) { return p.name; });
+        $("tabContent").innerHTML = '<div class="card"><h2 style="margin-top:0">👨‍🏫 غياب الطلاب لكل معلم</h2>' +
+          '<div class="toolbar"><label class="small muted" for="taDate">اليوم</label>' +
+          '<input type="date" id="taDate" value="' + state.taDate + '">' +
+          '<span class="muted small">' + esc(fmtDay(state.taDate)) + '</span>' +
+          '<label class="small muted" for="taTeacher">المعلم:</label>' +
+          '<select id="taTeacher">' + [""].concat(tlist).map(function (t) {
+            return '<option value="' + esc(t) + '"' + ((state.taTeacher || "") === t ? " selected" : "") + '>' + (t === "" ? "كل المعلمين" : esc(t)) + '</option>';
+          }).join("") + '</select></div>' +
+          '<div id="taBody"><p class="muted">جارٍ التحميل…</p></div></div>';
+        $("taDate").addEventListener("change", function () { state.taDate = this.value; renderTeacherAbs(); });
+        $("taTeacher").addEventListener("change", function () { state.taTeacher = this.value; paintTeacherAbs(); });
+        api("lesson_marks?select=student_name,section,teacher_name,period,subject,status&day=eq." + state.taDate + "&limit=5000")
+          .then(function (rows) { state.taRows = rows || []; paintTeacherAbs(); })
+          .catch(function () { var b = $("taBody"); if (b) b.innerHTML = '<p class="msg err">تعذّر تحميل البيانات — حاول مجددًا</p>'; });
+      }
+      function paintTeacherAbs() {
+        var body = $("taBody");
+        if (!body) return;
+        var rows = state.taRows || [];
+        if (!rows.length) { body.innerHTML = '<p class="muted">لا توجد حصص مرصودة في اليوم ده لسه.</p>'; return; }
+        var byT = {};
+        rows.forEach(function (r) {
+          var t = byT[r.teacher_name] = byT[r.teacher_name] || {};
+          var lk = r.period + "|" + r.section;
+          var L = t[lk] = t[lk] || { period: r.period, section: r.section, subject: r.subject, absent: [], total: 0 };
+          L.total++;
+          if (r.status === "غايب") L.absent.push(r.student_name);
+        });
+        var order = teachers().map(function (p) { return p.name; });
+        Object.keys(byT).forEach(function (t) { if (order.indexOf(t) < 0) order.push(t); });
+        if (state.taTeacher) order = order.filter(function (t) { return t === state.taTeacher; });
+        body.innerHTML = order.map(function (t) {
+          var lessons = Object.keys(byT[t] || {}).map(function (k) { return byT[t][k]; }).sort(function (a, b) { return a.period - b.period; });
+          if (!lessons.length) return '<div style="border:1px solid var(--border,#e5e7eb);border-radius:10px;padding:.7rem .95rem;margin-bottom:.6rem"><b>' + esc(t) + '</b> <span class="muted small">— لا حصص مرصودة في اليوم ده</span></div>';
+          var totAbs = lessons.reduce(function (s, L) { return s + L.absent.length; }, 0);
+          var inner = lessons.map(function (L) {
+            var names = L.absent.length
+              ? '<div style="margin:.35rem 0 .1rem">' + L.absent.map(function (n) { return '<span class="pr-chip a" style="margin:0 0 .35rem .35rem">' + esc(n) + '</span>'; }).join("") + '</div>'
+              : '<div class="small muted" style="margin:.3rem 0 .1rem">لا غياب — كل الطلاب حاضرون</div>';
+            return '<div style="border-top:1px dashed var(--border,#e5e7eb);padding:.5rem 0 .2rem"><b>حصة ' + L.period + '</b> · ' + esc(L.section) + (L.subject ? ' · ' + esc(L.subject) : '') +
+              ' <span class="pr-chip ' + (L.absent.length ? "a" : "p") + '">غايب ' + L.absent.length + ' من ' + L.total + '</span>' + names + '</div>';
+          }).join("");
+          return '<div style="border:1px solid var(--border,#e5e7eb);border-radius:10px;padding:.8rem .95rem;margin-bottom:.6rem">' +
+            '<div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap"><b style="font-size:1.02rem">' + esc(t) + '</b>' +
+            '<span class="pr-chip">' + lessons.length + ' حصة مرصودة</span><span class="pr-chip a">إجمالي الغياب ' + totAbs + '</span></div>' + inner + '</div>';
+        }).join("");
       }
       /* ================= Admin quick student search (user, 2026-12-04) ================= */
       function renderStudentSearch() {
