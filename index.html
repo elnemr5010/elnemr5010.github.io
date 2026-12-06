@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 6 ديسمبر 2026 — غياب الطلاب لكل معلم للإدارة وزر تحميل مباشر (إصلاح عرض الأسماء) -->
+        <!-- إصدار الموقع: 6 ديسمبر 2026 — غياب الطلاب لكل معلم للإدارة وزر تحميل مباشر للحضور الجزئي أيضًا -->
       </div>
     </div>
 
@@ -2548,7 +2548,7 @@
             '<span class="pr-chip ' + (kk === "absent" || kk === "allabs" ? "a" : kk === "present" ? "p" : "") + '">' + n + ' طالب' + (state.sdSection ? " في الشعبة المختارة" : "") + '</span>' +
             '<span style="margin-inline-start:auto;display:flex;gap:.45rem;flex-wrap:wrap">' +
             '<button type="button" class="btn btn-primary btn-sm" data-sd-pdf="' + kk + '"' + (n ? "" : " disabled") + '>📤 PDF ملوّن ومشاركة</button>' +
-            (kk === "absent" ? '<button type="button" class="btn btn-ghost btn-sm" data-sd-dl="absent"' + (n ? "" : " disabled") + '>⬇️ تحميل PDF ملوّن بدون مشاركة</button>' : "") +
+            '<button type="button" class="btn btn-ghost btn-sm" data-sd-dl="' + kk + '"' + (n ? "" : " disabled") + '>⬇️ تحميل PDF ملوّن بدون مشاركة</button>' +
             '</span></div>' +
             extra + '</div>';
         });
