@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 6 ديسمبر 2026 — غياب الطلاب لكل معلم للإدارة وزر تحميل مباشر -->
+        <!-- إصدار الموقع: 6 ديسمبر 2026 — غياب الطلاب لكل معلم للإدارة وزر تحميل مباشر (إصلاح عرض الأسماء) -->
       </div>
     </div>
 
@@ -3572,7 +3572,7 @@
           var totAbs = lessons.reduce(function (s, L) { return s + L.absent.length; }, 0);
           var inner = lessons.map(function (L) {
             var names = L.absent.length
-              ? '<div style="margin:.35rem 0 .1rem">' + L.absent.map(function (n) { return '<span class="pr-chip a" style="margin:0 0 .35rem .35rem">' + esc(n) + '</span>'; }).join("") + '</div>'
+              ? '<ul class="name-chips" style="margin:.4rem 0 .15rem">' + L.absent.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join("") + '</ul>'
               : '<div class="small muted" style="margin:.3rem 0 .1rem">لا غياب — كل الطلاب حاضرون</div>';
             return '<div style="border-top:1px dashed var(--border,#e5e7eb);padding:.5rem 0 .2rem"><b>حصة ' + L.period + '</b> · ' + esc(L.section) + (L.subject ? ' · ' + esc(L.subject) : '') +
               ' <span class="pr-chip ' + (L.absent.length ? "a" : "p") + '">غايب ' + L.absent.length + ' من ' + L.total + '</span>' + names + '</div>';
