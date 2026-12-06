@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 6 ديسمبر 2026 — غياب الطلاب لكل معلم للإدارة وزر تحميل مباشر للحضور الجزئي أيضًا -->
+        <!-- إصدار الموقع: 6 ديسمبر 2026 — تاب متابعة المرشد الطلابي لجابر عسيري -->
       </div>
     </div>
 
@@ -634,6 +634,9 @@
         /* Teacher ATTENDANCE (حضور المعلمين / حضوري وغيابي) removed entirely
            (user, 2026-12-04): the site is about marking STUDENTS only. */
         if (state.user.role === "teacher") t.push({ id: "dayabs", label: "غياب اليوم" });
+        /* Student counselor (user, 2026-12-06): جابر عسيري alone among teachers gets a
+           follow-up tab with the school-wide absent-all + partial lists and PDF sharing. */
+        if (state.user.role === "teacher" && state.user.name === "جابر عسيري") t.push({ id: "counselor", label: "🧭 متابعة المرشد الطلابي" });
         if (state.user.role === "admin") {
           /* «تقرير المدير» tab removed (user, 2026-12-04): the school-day lists
              tab covers its ground — lists, coverage and the combined PDF. */
@@ -667,6 +670,7 @@
         else if (state.tab === "repeat") renderRepeatAbs();
         else if (state.tab === "stusearch") renderStudentSearch();
         else if (state.tab === "teachabs") renderTeacherAbs();
+        else if (state.tab === "counselor") renderCounselor();
         else if (state.tab === "noor") renderNoor();
         else if (state.tab === "history") renderHistory();
         else if (state.tab === "admin") renderAdmin();
@@ -3530,6 +3534,67 @@
         ]);
         downloadBlob(blob, "متابعة-الغياب-" + state.repAbsFrom + "-" + state.repAbsTo + ".xlsx");
         toast("تم تنزيل ملف متابعة الغياب");
+      }
+      /* ================= Counselor tab — جابر عسيري only (user, 2026-12-06) ================= */
+      function isCounselor() { return state.user && state.user.role === "teacher" && state.user.name === "جابر عسيري"; }
+      function renderCounselor() {
+        if (!isCounselor()) { state.tab = "students"; renderTabs(); renderTab(); return; }
+        if (!state.cDate) state.cDate = todayStr();
+        $("tabContent").innerHTML = '<div class="card"><h2 style="margin-top:0">🧭 متابعة المرشد الطلابي</h2>' +
+          '<div class="toolbar"><label class="small muted" for="cDate">اليوم</label>' +
+          '<input type="date" id="cDate" value="' + state.cDate + '">' +
+          '<span class="muted small">' + esc(fmtDay(state.cDate)) + '</span></div>' +
+          '<div id="cBody"><p class="muted">جارٍ التحميل…</p></div></div>';
+        $("cDate").addEventListener("change", function () { state.cDate = this.value; renderCounselor(); });
+        var day = state.cDate;
+        api("lesson_marks?select=student_name,section,teacher_name,period,subject,status&day=eq." + day + "&limit=5000")
+          .then(function (lm) {
+            return api("subject_marks?select=student_name,section,teacher_name,status&day=eq." + day + "&limit=5000")
+              .then(function (sm) { return { lm: lm || [], sm: sm || [] }; });
+          })
+          .then(function (d) { state.cLists = sdListsFrom(d.lm, d.sm); paintCounselor(); })
+          .catch(function () { var b = $("cBody"); if (b) b.innerHTML = '<p class="msg err">تعذّر تحميل البيانات — حاول مجددًا</p>'; });
+      }
+      function paintCounselor() {
+        var body = $("cBody");
+        if (!body || !state.cLists) return;
+        var lists = state.cLists;
+        if (!lists.absent.length && !lists.partial.length && !lists.present.length) {
+          body.innerHTML = '<p class="muted">لا توجد حصص مرصودة في اليوم ده لسه.</p>';
+          return;
+        }
+        function sectionGroups(list, withMissed) {
+          return SECTIONS.map(function (sec) {
+            var us = list.filter(function (u) { return u.section === sec; });
+            if (!us.length) return "";
+            var items = us.map(function (u) {
+              var missed = withMissed && u.absLabels.length ? '<div class="small muted" style="margin:-.15rem 0 .4rem">غاب في: ' + esc(u.absLabels.join("، ")) + '</div>' : "";
+              return '<li>' + esc(u.name) + '</li>' + missed;
+            }).join("");
+            return '<div style="margin:.55rem 0 .2rem"><b>' + esc(sec) + '</b> <span class="muted small">(' + us.length + ' طالب)</span></div>' +
+              '<ul class="name-chips">' + items + '</ul>';
+          }).join("");
+        }
+        function card(key, title, list, withMissed) {
+          return '<div style="border:1px solid var(--border,#e5e7eb);border-radius:10px;padding:.8rem .95rem;margin-bottom:.6rem">' +
+            '<div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap"><b style="font-size:1.02rem">' + title + '</b>' +
+            '<span class="pr-chip ' + (key === "absent" ? "a" : "") + '">' + list.length + ' طالب</span>' +
+            '<span style="margin-inline-start:auto"><button type="button" class="btn btn-primary btn-sm" data-c-pdf="' + key + '"' + (list.length ? "" : " disabled") + '>📤 PDF ملوّن ومشاركة</button></span></div>' +
+            (list.length ? sectionGroups(list, withMissed) : '<p class="muted small" style="margin:.5rem 0 0">لا يوجد طلاب في هذا الكشف.</p>') + '</div>';
+        }
+        body.innerHTML = card("absent", "الغائبون في كل الحصص", lists.absent, false) + card("partial", "الحضور الجزئي", lists.partial, true);
+        Array.prototype.forEach.call(body.querySelectorAll("[data-c-pdf]"), function (b) {
+          b.addEventListener("click", function () { exportCounselorPdf(b.getAttribute("data-c-pdf")); });
+        });
+      }
+      function exportCounselorPdf(key) {
+        var day = state.cDate;
+        var vis = (state.cLists || {})[key] || [];
+        if (!vis.length) { toast("لا يوجد طلاب في هذا الكشف", true); return; }
+        toast("جاري تجهيز الـPDF الملوّن…");
+        sdColorPdfBlob(key, vis, day)
+          .then(function (blob) { return sharePdfBlob(blob, "كشف " + SD_TITLES[key] + " " + day + ".pdf", SD_TITLES[key] + " — " + day); })
+          .catch(function () { toast("تعذّر تجهيز الـPDF — حاول مجددًا", true); });
       }
       /* ================= Admin: student absences per teacher (user, 2026-12-06) ================= */
       function renderTeacherAbs() {
