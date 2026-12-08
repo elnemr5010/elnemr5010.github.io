@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 8 ديسمبر 2026 — خانة رصد للمرشد الطلابي لكل فصول المدرسة -->
+        <!-- إصدار الموقع: 8 ديسمبر 2026 — رصد المرشد الطلابي مستقل تمامًا عن رصد المعلمين -->
       </div>
     </div>
 
@@ -1775,12 +1775,12 @@
       }
       /* Counselor MARKING (user, 2026-12-08): جابر عسيري gets his own marking
          tab for ALL school sections — in-person study resumed today and he
-         records the whole school. His sheet is a day sheet in subject_marks
-         under his own name (the same isolation rule as every teacher: he never
-         touches another teacher's rows), then the shared day record is
-         rebuilt — so his marks reach the admin lists without ever overriding
-         a teacher's own marks. No lesson_marks are written here; his own
-         lessons stay in his normal teacher flow. */
+         records the whole school. FULLY INDEPENDENT (user, 2026-12-08): his
+         marks live in the attendance table with kind="counselor" — a store
+         nothing else reads or writes. They are not affected by any teacher's
+         marking, they never enter subject_marks / lesson_marks / the shared
+         student record, and the admin lists never see them. His own lessons
+         as a teacher stay in his normal teacher flow, untouched by this. */
       function renderCounselorMark() {
         if (!isCounselor()) { state.tab = "students"; renderTabs(); renderTab(); return; }
         if (!state.cmDate) state.cmDate = todayStr();
@@ -1808,16 +1808,10 @@
         loadCmMarks();
       }
       function loadCmMarks() {
-        var day = state.cmDate, sec = state.cmSection, me = state.user.name;
-        api("subject_marks?select=student_name,status&teacher_name=eq." + encodeURIComponent(me) + "&day=eq." + day + "&section=eq." + encodeURIComponent(sec) + "&limit=500").then(function (rows) {
+        var day = state.cmDate, sec = state.cmSection;
+        api("attendance?select=person_name,status&kind=eq.counselor&day=eq." + day + "&section=eq." + encodeURIComponent(sec) + "&limit=500").then(function (rows) {
           if (state.tab !== "counselorMark" || state.cmDate !== day || state.cmSection !== sec) return;
-          if (rows && rows.length) { paintCmSheet(rows); return; }
-          /* No sheet of his own yet: start from the shared day record so he sees
-             what the teachers have recorded so far and only fills the gaps. */
-          api("attendance?select=person_name,status&kind=eq.student&day=eq." + day + "&section=eq." + encodeURIComponent(sec) + "&limit=500").then(function (shared) {
-            if (state.tab !== "counselorMark" || state.cmDate !== day || state.cmSection !== sec) return;
-            paintCmSheet((shared || []).map(function (r) { return { student_name: r.person_name, status: r.status }; }));
-          }).catch(function () { paintCmSheet([]); });
+          paintCmSheet((rows || []).map(function (r) { return { student_name: r.person_name, status: r.status }; }));
         }).catch(function () {
           var b = $("cmBody"); if (b) b.innerHTML = '<p style="color:var(--absent);font-weight:700">تعذّر تحميل بيانات اليوم — تحقق من الاتصال وحاول مجددًا.</p>';
         });
@@ -1857,18 +1851,18 @@
       }
       function saveCmSheet() {
         var btn = $("cmSave"), msg = $("cmMsg");
-        var day = state.cmDate, sec = state.cmSection, me = state.user.name;
+        var day = state.cmDate, sec = state.cmSection;
         var list = studentsOf(sec);
         if (!list.length) { msg.className = "save-msg err"; msg.textContent = "لا يوجد طلاب في هذه الشعبة."; return; }
         var rows = list.map(function (s) {
-          return { day: day, student_name: s.name, section: sec, teacher_name: me, status: state.cmMarks[s.name] || "غايب" };
+          return { day: day, kind: "counselor", person_name: s.name, section: sec, status: state.cmMarks[s.name] || "غايب" };
         });
         btn.disabled = true; msg.className = "save-msg"; msg.textContent = "جارٍ الحفظ…";
-        api("subject_marks?on_conflict=day,student_name,teacher_name", {
+        api("attendance?on_conflict=day,kind,person_name,section", {
           method: "POST", body: rows, prefer: "resolution=merge-duplicates,return=minimal"
-        }).then(function () { return refreshSharedDay(day, sec); }).then(function () {
+        }).then(function () {
           msg.className = "save-msg ok"; msg.textContent = "تم حفظ رصد " + rows.length + " طالبًا ✓";
-          toast("تم حفظ رصد المرشد في قاعدة البيانات المركزية");
+          toast("تم حفظ رصد المرشد (المستقل) في قاعدة البيانات المركزية");
         }).catch(function () {
           msg.className = "save-msg err"; msg.textContent = "فشل الحفظ — تحقق من الاتصال وحاول مجددًا.";
           toast("فشل الحفظ", true);
