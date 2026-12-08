@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 8 ديسمبر 2026 — تصدير PDF من خانة رصد المرشد الطلابي -->
+        <!-- إصدار الموقع: 8 ديسمبر 2026 — التحضير بدون إنترنت: حفظ على الجهاز وإرسال تلقائي -->
       </div>
     </div>
 
@@ -545,6 +545,7 @@
         $("overlayText").style.display = "";
         $("overlayError").style.display = "none";
         seedIfEmpty().then(loadAll).then(function () {
+          try { localStorage.setItem("manarat_cache_v1", JSON.stringify({ people: state.people, students: state.students })); } catch (e) {}
           $("overlay").classList.add("hidden");
           buildLoginNames();
           /* Remembered login (user request 2026-12-01): if this device saved a login and
@@ -563,6 +564,25 @@
           }
           $("loginView").style.display = "flex";
         }).catch(function (err) {
+          /* Offline boot (2026-12-08): if the server cannot be reached but this
+             device cached people+students on a previous visit, enter with the
+             cache so the teacher can still open his sheets and mark offline —
+             his saves queue on the device and sync when the net returns. */
+          var cache = null;
+          try { cache = JSON.parse(localStorage.getItem("manarat_cache_v1") || "null"); } catch (e) {}
+          if (cache && cache.people && cache.people.length && cache.students && cache.students.length) {
+            state.people = cache.people; state.students = cache.students; state.offlineBoot = true;
+            $("overlay").classList.add("hidden");
+            buildLoginNames();
+            var saved2 = null;
+            try { saved2 = JSON.parse(localStorage.getItem("manarat_saved_user") || "null"); } catch (e) {}
+            if (saved2) {
+              var sp2 = state.people.filter(function (p) { return p.id === saved2.id; })[0];
+              if (sp2 && String(sp2.password) === String(saved2.pw)) { state.user = sp2; enterApp(); return; }
+            }
+            $("loginView").style.display = "flex";
+            return;
+          }
           console.error(err);
           $("overlaySpinner").style.display = "none";
           $("overlayText").style.display = "none";
@@ -618,6 +638,8 @@
         renderTabs();
         renderTab();
         processPendingShares();
+        oqRender();
+        flushQueue();
       }
 
       /* ================= Tabs ================= */
@@ -901,6 +923,15 @@
           paintAttStudents();
         }
         function fail() {
+          /* Offline (2026-12-08): if this slot has a save queued on the device,
+             show those marks; if we are simply offline, open a blank sheet so
+             the teacher can still mark — his save will queue on the device. */
+          var job = (typeof oqFind === "function") ? oqFind(day, sec, per) : null;
+          if (job) {
+            paint(Object.keys(job.marks).map(function (n) { return { student_name: n, status: job.marks[n] }; }));
+            return;
+          }
+          if (!navigator.onLine) { paint([]); return; }
           var b = $("attBody");
           if (b) b.innerHTML = '<p style="color:var(--absent);font-weight:700">تعذّر تحميل بيانات اليوم — تحقق من الاتصال وحاول مجددًا.</p>';
         }
@@ -1647,17 +1678,17 @@
 
       /* Save one scheduled lesson: write lesson_marks, then refresh this teacher's
          day summary (subject_marks) and the shared day record (attendance). */
-      function saveLessonAtt(btn, msg, list) {
-        var day = state.attDate, sec = state.attSection, per = state.attPeriod, sub = state.attSubject, me = state.user.name;
+      /* The lesson save chain on its own (no UI), so the offline queue can
+         replay it when the connection returns. marksMap: name -> status;
+         anyone missing from the map counts as غايب (the standing rule). */
+      function lessonSaveChain(day, sec, per, sub, me, marksMap) {
+        var list = studentsOf(sec);
         var rows = [];
         list.forEach(function (s) {
-          /* Manual marking rule (user, 2026-12-04): the teacher marks only the few
-             present students; on save, everyone not marked counts as غايب. */
-          rows.push({ day: day, student_name: s.name, section: sec, teacher_name: me, period: per, subject: sub, status: state.attMarks[s.name] || "غايب" });
+          rows.push({ day: day, student_name: s.name, section: sec, teacher_name: me, period: per, subject: sub, status: marksMap[s.name] || "غايب" });
         });
-        if (!rows.length) { msg.className = "save-msg err"; msg.textContent = "لم يتم تسجيل أي طالب بعد."; return; }
-        btn.disabled = true; msg.className = "save-msg"; msg.textContent = "جارٍ الحفظ…";
-        api("lesson_marks?on_conflict=day,student_name,teacher_name,period", {
+        if (!rows.length) return Promise.resolve();
+        return api("lesson_marks?on_conflict=day,student_name,teacher_name,period", {
           method: "POST", body: rows, prefer: "resolution=merge-duplicates,return=minimal"
         }).then(function () {
           return api("lesson_marks?select=student_name,section,status&teacher_name=eq." + encodeURIComponent(me) + "&day=eq." + day + "&limit=2000");
@@ -1687,14 +1718,27 @@
           return api("attendance?on_conflict=day,kind,person_name,section", {
             method: "POST", body: arows, prefer: "resolution=merge-duplicates,return=minimal"
           });
-        }).then(function () {
+        });
+      }
+      function saveLessonAtt(btn, msg, list) {
+        var day = state.attDate, sec = state.attSection, per = state.attPeriod, sub = state.attSubject, me = state.user.name;
+        if (!list.length) { msg.className = "save-msg err"; msg.textContent = "لم يتم تسجيل أي طالب بعد."; return; }
+        btn.disabled = true; msg.className = "save-msg"; msg.textContent = "جارٍ الحفظ…";
+        lessonSaveChain(day, sec, per, sub, me, Object.assign({}, state.attMarks)).then(function () {
           state.attTouched = {};
-          msg.className = "save-msg ok"; msg.textContent = "تم حفظ تحضير الحصة " + per + " (" + rows.length + " طالبًا) ✓";
+          msg.className = "save-msg ok"; msg.textContent = "تم حفظ تحضير الحصة " + per + " (" + list.length + " طالبًا) ✓";
           toast("تم حفظ تحضير الحصة في قاعدة البيانات المركزية");
           paintLessonsPanel();
-        }).catch(function () {
-          msg.className = "save-msg err"; msg.textContent = "فشل الحفظ — تحقق من الاتصال وحاول مجددًا.";
-          toast("فشل الحفظ", true);
+        }).catch(function (err) {
+          if (isNetFail(err)) {
+            oqAdd({ type: "lesson", teacher: me, day: day, sec: sec, period: per, subject: sub, marks: Object.assign({}, state.attMarks) });
+            state.attTouched = {};
+            msg.className = "save-msg ok"; msg.textContent = "📴 مفيش نت — اتحفظ تحضير الحصة على جهازك وهيتبعت تلقائيًا أول ما النت يرجع";
+            toast("اتحفظ على الجهاز — هيتبعت لما النت يرجع 📴");
+          } else {
+            msg.className = "save-msg err"; msg.textContent = "فشل الحفظ — تحقق من الاتصال وحاول مجددًا.";
+            toast("فشل الحفظ", true);
+          }
         }).then(function () { btn.disabled = false; });
       }
 
@@ -1703,7 +1747,7 @@
          section (from the timetable), then his summary, then the shared record —
          so the section sheet, his lessons and the admin lists can never disagree.
          If he has two lessons in the section that day, both get the same status. */
-      function syncDaySheetSave(day, sec) {
+      function syncDaySheetSave(day, sec, marksMap) {
         var me = state.user.name;
         var list = studentsOf(sec);
         var myLessons = lessonsFor(me, day).filter(function (L) { return L[2] === sec; });
@@ -1712,7 +1756,7 @@
           var lrows = [];
           myLessons.forEach(function (L) {
             list.forEach(function (st) {
-              lrows.push({ day: day, student_name: st.name, section: sec, teacher_name: me, period: L[1], subject: L[3], status: state.attMarks[st.name] || "غايب" });
+              lrows.push({ day: day, student_name: st.name, section: sec, teacher_name: me, period: L[1], subject: L[3], status: (marksMap || state.attMarks)[st.name] || "غايب" });
             });
           });
           chain = api("lesson_marks?on_conflict=day,student_name,teacher_name,period", {
@@ -1722,7 +1766,7 @@
         return chain.then(function () {
           var srows = [];
           list.forEach(function (st) {
-            srows.push({ day: day, student_name: st.name, section: sec, teacher_name: me, status: state.attMarks[st.name] || "غايب" });
+            srows.push({ day: day, student_name: st.name, section: sec, teacher_name: me, status: (marksMap || state.attMarks)[st.name] || "غايب" });
           });
           return api("subject_marks?on_conflict=day,student_name,teacher_name", {
             method: "POST", body: srows, prefer: "resolution=merge-duplicates,return=minimal"
@@ -1760,11 +1804,95 @@
           state.attManual = {};
           msg.className = "save-msg ok"; msg.textContent = "تم حفظ حضور " + rows.length + " طالبًا بنجاح ✓";
           toast("تم حفظ الحضور في قاعدة البيانات المركزية");
-        }).catch(function () {
-          msg.className = "save-msg err"; msg.textContent = "فشل الحفظ — تحقق من الاتصال وحاول مجددًا.";
-          toast("فشل الحفظ", true);
+        }).catch(function (err) {
+          if (isNetFail(err) && state.user && state.user.role === "teacher") {
+            oqAdd({ type: "day", teacher: state.user.name, day: state.attDate, sec: state.attSection, marks: Object.assign({}, state.attMarks) });
+            state.attTouched = {};
+            state.attManual = {};
+            msg.className = "save-msg ok"; msg.textContent = "📴 مفيش نت — اتحفظ التحضير على جهازك وهيتبعت تلقائيًا أول ما النت يرجع";
+            toast("اتحفظ على الجهاز — هيتبعت لما النت يرجع 📴");
+          } else {
+            msg.className = "save-msg err"; msg.textContent = "فشل الحفظ — تحقق من الاتصال وحاول مجددًا.";
+            toast("فشل الحفظ", true);
+          }
         }).then(function () { btn.disabled = false; });
       }
+
+      /* ================= Offline marking queue (2026-12-08) =================
+         A teacher in a classroom often has no signal. His save is stored on
+         THIS device (localStorage) and replayed automatically as soon as the
+         connection returns — then it lands in lesson_marks / subject_marks /
+         the shared record exactly like an online save, so the admin sees it. */
+      var OQ_KEY = "manarat_offline_queue_v1";
+      function oqRead() { try { return JSON.parse(localStorage.getItem(OQ_KEY) || "[]"); } catch (e) { return []; } }
+      function oqWrite(q) { try { localStorage.setItem(OQ_KEY, JSON.stringify(q)); } catch (e) {} oqRender(); }
+      function oqAdd(job) {
+        var q = oqRead().filter(function (j) {
+          return !(j.teacher === job.teacher && j.day === job.day && j.sec === job.sec && j.type === job.type && (j.period || 0) === (job.period || 0));
+        });
+        job.id = String(Date.now()) + Math.floor(Math.random() * 10000);
+        job.ts = Date.now();
+        q.push(job);
+        oqWrite(q);
+      }
+      function oqFind(day, sec, per) {
+        var q = oqRead(), me = state.user ? state.user.name : null;
+        for (var i = q.length - 1; i >= 0; i--) {
+          var j = q[i];
+          if (j.day !== day || j.sec !== sec || (me && j.teacher !== me)) continue;
+          if (per) { if (j.type === "lesson" && j.period === per) return j; }
+          else if (j.type === "day") return j;
+        }
+        return null;
+      }
+      function isNetFail(err) {
+        if (!navigator.onLine) return true;
+        if (!err) return false;
+        var m = String(err.message || err);
+        if (m === "weekend-day") return false;
+        if (m.indexOf("HTTP ") === 0) return false;
+        return true; /* TypeError: Failed to fetch and friends */
+      }
+      function oqRender() {
+        var bar = document.getElementById("offlineBar");
+        if (!bar) {
+          bar = document.createElement("div");
+          bar.id = "offlineBar";
+          bar.style.cssText = "display:none;position:fixed;bottom:0;left:0;right:0;z-index:80;padding:.5rem .8rem;font-size:.92rem;font-weight:700;text-align:center;color:#fff;box-shadow:0 -2px 10px rgba(0,0,0,.25)";
+          document.body.appendChild(bar);
+        }
+        var n = oqRead().length;
+        if (!navigator.onLine) {
+          bar.style.display = "block"; bar.style.background = "#8a6d2f";
+          bar.textContent = "📴 مفيش اتصال بالإنترنت — التحضير بيتحفظ على الجهاز ويتبعت لما النت يرجع" + (n ? " (المحفوظ دلوقتي: " + n + ")" : "");
+        } else if (n) {
+          bar.style.display = "block"; bar.style.background = "#2f5d8a";
+          bar.textContent = "⏳ فيه " + n + " تحضير محفوظ على الجهاز بيتبعت…";
+        } else {
+          bar.style.display = "none";
+        }
+      }
+      var oqFlushing = false;
+      function flushQueue() {
+        if (oqFlushing || !navigator.onLine || !state.user) { oqRender(); return; }
+        var me = state.user.name, job = null;
+        oqRead().forEach(function (j) { if (!job && j.teacher === me) job = j; });
+        if (!job) { oqRender(); return; }
+        oqFlushing = true; oqRender();
+        var p = job.type === "lesson"
+          ? lessonSaveChain(job.day, job.sec, job.period, job.subject, job.teacher, job.marks)
+          : syncDaySheetSave(job.day, job.sec, job.marks);
+        p.then(function () {
+          oqWrite(oqRead().filter(function (j) { return j.id !== job.id; }));
+          oqFlushing = false;
+          toast("تم إرسال تحضير كان محفوظًا على الجهاز ✓");
+          if (state.tab === "students") { try { loadAttMarks(); } catch (e) {} try { paintLessonsPanel(); } catch (e) {} }
+          flushQueue();
+        }).catch(function () { oqFlushing = false; oqRender(); });
+      }
+      window.addEventListener("online", function () { oqRender(); flushQueue(); });
+      window.addEventListener("offline", function () { oqRender(); });
+      setInterval(function () { oqRender(); flushQueue(); }, 45000);
 
       /* ================= Noor clerk: fully separate marking (خالد سعيد) =================
          His marks live ONLY in the noor_marks table — never in subject_marks, lesson_marks
