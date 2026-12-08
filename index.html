@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 8 ديسمبر 2026 — التحضير بدون إنترنت: حفظ على الجهاز وإرسال تلقائي عند عودة الاتصال -->
+        <!-- إصدار الموقع: 8 ديسمبر 2026 — إصلاح التحضير بدون إنترنت: مهلة اتصال وتنقّل بين الشعب -->
       </div>
     </div>
 
@@ -409,16 +409,31 @@
         var headers = { apikey: SB_KEY, Authorization: "Bearer " + SB_KEY };
         if (opts.body !== undefined) headers["Content-Type"] = "application/json";
         if (opts.prefer) headers["Prefer"] = opts.prefer;
-        return fetch(SB_URL + path, {
+        /* Every request gets a 12-second ceiling (2026-12-08): on a dead
+           school-Wi-Fi connection (associated but no real internet) fetch()
+           hangs forever instead of failing — that froze the save button and
+           section switching in the teacher's offline test. A timeout abort
+           counts as a network failure, so saves fall into the device queue
+           and sheets fall back to a blank, markable sheet. */
+        var ctrl = null, timer = null;
+        try {
+          if (typeof AbortController !== "undefined") {
+            ctrl = new AbortController();
+            timer = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 12000);
+          }
+        } catch (e) {}
+        var fetchPromise = fetch(SB_URL + path, {
           method: opts.method || "GET",
           headers: headers,
-          body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined
+          body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+          signal: ctrl ? ctrl.signal : undefined
         }).then(function (r) {
           if (!r.ok) {
             return r.text().then(function (t) { throw new Error("HTTP " + r.status + " " + t.slice(0, 200)); });
           }
           return r.text().then(function (t) { return t ? JSON.parse(t) : null; });
         });
+        return fetchPromise.then(function (v) { if (timer) clearTimeout(timer); return v; }, function (e) { if (timer) clearTimeout(timer); throw e; });
       }
 
       /* ================= Sections & seed data ================= */
@@ -931,7 +946,9 @@
             paint(Object.keys(job.marks).map(function (n) { return { student_name: n, status: job.marks[n] }; }));
             return;
           }
-          if (!navigator.onLine) { paint([]); return; }
+          paint([]);
+          if (navigator.onLine) toast("تعذّر تحميل بيانات اليوم — الكشف مفتوح وتقدر تحضّر عادي", true);
+          return;
           var b = $("attBody");
           if (b) b.innerHTML = '<p style="color:var(--absent);font-weight:700">تعذّر تحميل بيانات اليوم — تحقق من الاتصال وحاول مجددًا.</p>';
         }
@@ -1723,6 +1740,13 @@
       function saveLessonAtt(btn, msg, list) {
         var day = state.attDate, sec = state.attSection, per = state.attPeriod, sub = state.attSubject, me = state.user.name;
         if (!list.length) { msg.className = "save-msg err"; msg.textContent = "لم يتم تسجيل أي طالب بعد."; return; }
+        if (!navigator.onLine) {
+          oqAdd({ type: "lesson", teacher: me, day: day, sec: sec, period: per, subject: sub, marks: Object.assign({}, state.attMarks) });
+          state.attTouched = {};
+          msg.className = "save-msg ok"; msg.textContent = "📴 مفيش نت — اتحفظ تحضير الحصة على جهازك وهيتبعت تلقائيًا أول ما النت يرجع";
+          toast("اتحفظ على الجهاز — هيتبعت لما النت يرجع 📴");
+          return;
+        }
         btn.disabled = true; msg.className = "save-msg"; msg.textContent = "جارٍ الحفظ…";
         lessonSaveChain(day, sec, per, sub, me, Object.assign({}, state.attMarks)).then(function () {
           state.attTouched = {};
@@ -1787,6 +1811,14 @@
           rows.push({ day: state.attDate, kind: "student", person_name: s.name, section: state.attSection, status: state.attMarks[s.name] || "غايب" });
         });
         if (!rows.length) { msg.className = "save-msg err"; msg.textContent = "لم يتم تسجيل أي طالب بعد."; return; }
+        if (!navigator.onLine && state.user && state.user.role === "teacher") {
+          oqAdd({ type: "day", teacher: state.user.name, day: state.attDate, sec: state.attSection, marks: Object.assign({}, state.attMarks) });
+          state.attTouched = {};
+          state.attManual = {};
+          msg.className = "save-msg ok"; msg.textContent = "📴 مفيش نت — اتحفظ التحضير على جهازك وهيتبعت تلقائيًا أول ما النت يرجع";
+          toast("اتحفظ على الجهاز — هيتبعت لما النت يرجع 📴");
+          return;
+        }
         btn.disabled = true; msg.className = "save-msg"; msg.textContent = "جارٍ الحفظ…";
         // Write THIS teacher's own sheet first (keyed by his name — no other teacher's
         // sheet is ever touched), then rebuild the shared day record from ALL teachers'
