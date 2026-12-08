@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 8 ديسمبر 2026 — نقل عبدالرحمن محمد يحيى إلى الأول شعبة ٣ -->
+        <!-- إصدار الموقع: 8 ديسمبر 2026 — تصدير PDF من خانة رصد المرشد الطلابي -->
       </div>
     </div>
 
@@ -1832,7 +1832,9 @@
             '<button type="button" class="mark-btn' + (m === "غايب" ? " on-absent" : "") + '" data-cmname="' + esc(s.name) + '" data-cmmark="غايب">غايب</button>' +
             "</span></li>";
         });
-        html += '</ul><div class="save-bar"><button type="button" class="btn btn-primary" id="cmSave" style="min-height:3rem;padding-inline:1.6rem">حفظ الرصد</button><span class="save-msg" id="cmMsg"></span></div>';
+        html += '</ul><div class="save-bar"><button type="button" class="btn btn-primary" id="cmSave" style="min-height:3rem;padding-inline:1.6rem">حفظ الرصد</button>' +
+          '<button type="button" class="btn btn-green" id="cmPdfSec" style="min-height:3rem">📤 غياب الشعبة PDF</button>' +
+          '<button type="button" class="btn btn-ghost" id="cmPdfDay" style="min-height:3rem">📤 غياب اليوم كله PDF</button><span class="save-msg" id="cmMsg"></span></div>';
         body.innerHTML = html;
         var cp = 0, ca = 0;
         list.forEach(function (s) { var m = state.cmMarks[s.name]; if (m === "حاضر") cp++; else if (m === "غايب") ca++; });
@@ -1848,6 +1850,8 @@
           paintCmSheet(list.map(function (s) { return { student_name: s.name, status: "حاضر" }; }));
         });
         $("cmSave").addEventListener("click", saveCmSheet);
+        $("cmPdfSec").addEventListener("click", function () { exportCmPdf(false); });
+        $("cmPdfDay").addEventListener("click", function () { exportCmPdf(true); });
       }
       function saveCmSheet() {
         var btn = $("cmSave"), msg = $("cmMsg");
@@ -1867,6 +1871,38 @@
           msg.className = "save-msg err"; msg.textContent = "فشل الحفظ — تحقق من الاتصال وحاول مجددًا.";
           toast("فشل الحفظ", true);
         }).then(function () { btn.disabled = false; });
+      }
+
+      /* Counselor absence PDFs (user, 2026-12-08 — idea 1): from HIS independent
+         store only. The section PDF mirrors the open sheet (what he sees is what
+         prints, saved or not — same rule as the teachers' section PDF); the
+         whole-day PDF reads his saved counselor rows for the day, all sections. */
+      function exportCmPdf(allDay) {
+        var day = state.cmDate;
+        toast("جاري تجهيز الـPDF…");
+        var chipsBase = [{ text: "📅 " + fmtDay(day) }, { text: "المرشد الطلابي: جابر عسيري" }];
+        if (!allDay) {
+          var sec = state.cmSection;
+          var names = studentsOf(sec).filter(function (s) { return state.cmMarks[s.name] === "غايب"; })
+            .map(function (s) { return s.name; })
+            .sort(function (x, y) { return x.localeCompare(y, "ar"); });
+          var chips = chipsBase.concat([{ text: "الشعبة: " + sec }, { text: "إجمالي الغائبون: " + names.length, hot: true }]);
+          reportPdfBlob({ badge: "كشف غياب — رصد المرشد", title: "غياب الفصل — " + sec, chips: chips, names: names, emptyText: "لا يوجد غياب في هذا الفصل 🎉" })
+            .then(function (blob) { return sharePdfBlob(blob, absenceFileName(sec), "غياب " + sec + " — رصد المرشد"); })
+            .catch(function () { toast("تعذّر تجهيز الـPDF — حاول مجددًا", true); });
+          return;
+        }
+        api("attendance?select=person_name,section&kind=eq.counselor&status=eq." + encodeURIComponent("غايب") + "&day=eq." + day + "&limit=1000").then(function (rows) {
+          var bySec = {};
+          (rows || []).forEach(function (r) { (bySec[r.section] = bySec[r.section] || []).push(r.person_name); });
+          var out = [];
+          SECTIONS.forEach(function (sec) {
+            (bySec[sec] || []).sort(function (x, y) { return x.localeCompare(y, "ar"); }).forEach(function (n) { out.push({ name: n, section: sec, status: "غايب" }); });
+          });
+          var chips = chipsBase.concat([{ text: "إجمالي الغائبون: " + out.length, hot: true }]);
+          return reportPdfBlob({ badge: "كشف غياب — رصد المرشد", title: "غياب اليوم — كل الفصول", chips: chips, rows: out, emptyText: "لا يوجد غياب مسجل في رصد المرشد اليوم 🎉" })
+            .then(function (blob) { return sharePdfBlob(blob, "غياب المرشد " + day + ".pdf", "غياب اليوم — رصد المرشد الطلابي"); });
+        }).catch(function () { toast("تعذّر تجهيز الـPDF — حاول مجددًا", true); });
       }
 
       function renderNoor() {
