@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 8 ديسمبر 2026 — التحضير بدون إنترنت: حفظ على الجهاز وإرسال تلقائي -->
+        <!-- إصدار الموقع: 8 ديسمبر 2026 — التحضير بدون إنترنت: حفظ على الجهاز وإرسال تلقائي عند عودة الاتصال -->
       </div>
     </div>
 
@@ -1892,6 +1892,8 @@
       }
       window.addEventListener("online", function () { oqRender(); flushQueue(); });
       window.addEventListener("offline", function () { oqRender(); });
+      document.addEventListener("visibilitychange", function () { if (!document.hidden) { oqRender(); flushQueue(); } });
+      window.addEventListener("pageshow", function () { oqRender(); flushQueue(); });
       setInterval(function () { oqRender(); flushQueue(); }, 45000);
 
       /* ================= Noor clerk: fully separate marking (خالد سعيد) =================
