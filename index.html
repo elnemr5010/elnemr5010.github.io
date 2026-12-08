@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 8 ديسمبر 2026 — نقل محمد أحمد الريح إلى الثاني شعبة ١ -->
+        <!-- إصدار الموقع: 8 ديسمبر 2026 — خانة رصد للمرشد الطلابي لكل فصول المدرسة -->
       </div>
     </div>
 
@@ -637,6 +637,7 @@
         /* Student counselor (user, 2026-12-06): جابر عسيري alone among teachers gets a
            follow-up tab with the school-wide absent-all + partial lists and PDF sharing. */
         if (state.user.role === "teacher" && state.user.name === "جابر عسيري") t.push({ id: "counselor", label: "🧭 متابعة المرشد الطلابي" });
+        if (state.user.role === "teacher" && state.user.name === "جابر عسيري") t.push({ id: "counselorMark", label: "📝 رصد المرشد الطلابي" });
         if (state.user.role === "admin") {
           /* «تقرير المدير» tab removed (user, 2026-12-04): the school-day lists
              tab covers its ground — lists, coverage and the combined PDF. */
@@ -671,6 +672,7 @@
         else if (state.tab === "stusearch") renderStudentSearch();
         else if (state.tab === "teachabs") renderTeacherAbs();
         else if (state.tab === "counselor") renderCounselor();
+        else if (state.tab === "counselorMark") renderCounselorMark();
         else if (state.tab === "noor") renderNoor();
         else if (state.tab === "history") renderHistory();
         else if (state.tab === "admin") renderAdmin();
@@ -1771,6 +1773,108 @@
       function isNoorClerk() {
         return !!(state.user && state.user.role === "admin" && state.user.name === "خالد سعيد");
       }
+      /* Counselor MARKING (user, 2026-12-08): جابر عسيري gets his own marking
+         tab for ALL school sections — in-person study resumed today and he
+         records the whole school. His sheet is a day sheet in subject_marks
+         under his own name (the same isolation rule as every teacher: he never
+         touches another teacher's rows), then the shared day record is
+         rebuilt — so his marks reach the admin lists without ever overriding
+         a teacher's own marks. No lesson_marks are written here; his own
+         lessons stay in his normal teacher flow. */
+      function renderCounselorMark() {
+        if (!isCounselor()) { state.tab = "students"; renderTabs(); renderTab(); return; }
+        if (!state.cmDate) state.cmDate = todayStr();
+        if (!state.cmSection) state.cmSection = SECTIONS[0];
+        var html = '<div class="card"><h2 style="margin-top:0">📝 رصد المرشد الطلابي</h2>' +
+          '<div class="toolbar"><div class="field"><label for="cmDate">اليوم</label>' +
+          '<input type="date" id="cmDate" value="' + state.cmDate + '"></div>' +
+          '<div class="muted small" style="padding-bottom:.4rem">' + esc(fmtDay(state.cmDate)) + "</div></div>";
+        if (isWeekendDay(state.cmDate)) {
+          html += '<div style="text-align:center;padding:1.2rem"><h2 style="margin:0 0 .4rem">🚫 إجازة أسبوعية</h2><p class="muted" style="margin:0">اليوم ده جمعة/سبت — مفيش دراسة، والرصد مقفول. اختار يوم دراسي (الأحد–الخميس) من التاريخ فوق.</p></div></div>';
+          $("tabContent").innerHTML = html;
+          $("cmDate").addEventListener("change", function () { state.cmDate = this.value; renderCounselorMark(); });
+          return;
+        }
+        html += '<div class="toolbar" style="flex-wrap:wrap;gap:.4rem;margin-bottom:.8rem">' + SECTIONS.map(function (sec) {
+          return '<button type="button" class="btn ' + (sec === state.cmSection ? "btn-primary" : "btn-ghost") + ' btn-sm" data-cmsec="' + esc(sec) + '">' + esc(sec) + "</button>";
+        }).join("") + "</div>" +
+          '<h3 style="margin:.2rem 0 .6rem">' + esc(state.cmSection) + ' <span class="muted small">(' + studentsOf(state.cmSection).length + ' طالب)</span></h3>' +
+          '<div id="cmBody"><p class="muted">جارٍ تحميل حضور اليوم…</p></div></div>';
+        $("tabContent").innerHTML = html;
+        $("cmDate").addEventListener("change", function () { state.cmDate = this.value; renderCounselorMark(); });
+        Array.prototype.forEach.call(document.querySelectorAll("[data-cmsec]"), function (b) {
+          b.addEventListener("click", function () { state.cmSection = b.getAttribute("data-cmsec"); renderCounselorMark(); });
+        });
+        loadCmMarks();
+      }
+      function loadCmMarks() {
+        var day = state.cmDate, sec = state.cmSection, me = state.user.name;
+        api("subject_marks?select=student_name,status&teacher_name=eq." + encodeURIComponent(me) + "&day=eq." + day + "&section=eq." + encodeURIComponent(sec) + "&limit=500").then(function (rows) {
+          if (state.tab !== "counselorMark" || state.cmDate !== day || state.cmSection !== sec) return;
+          if (rows && rows.length) { paintCmSheet(rows); return; }
+          /* No sheet of his own yet: start from the shared day record so he sees
+             what the teachers have recorded so far and only fills the gaps. */
+          api("attendance?select=person_name,status&kind=eq.student&day=eq." + day + "&section=eq." + encodeURIComponent(sec) + "&limit=500").then(function (shared) {
+            if (state.tab !== "counselorMark" || state.cmDate !== day || state.cmSection !== sec) return;
+            paintCmSheet((shared || []).map(function (r) { return { student_name: r.person_name, status: r.status }; }));
+          }).catch(function () { paintCmSheet([]); });
+        }).catch(function () {
+          var b = $("cmBody"); if (b) b.innerHTML = '<p style="color:var(--absent);font-weight:700">تعذّر تحميل بيانات اليوم — تحقق من الاتصال وحاول مجددًا.</p>';
+        });
+      }
+      function paintCmSheet(rows) {
+        var body = $("cmBody"); if (!body) return;
+        state.cmMarks = {};
+        (rows || []).forEach(function (r) { state.cmMarks[r.student_name] = r.status; });
+        var list = studentsOf(state.cmSection);
+        var html = '<div class="toolbar" style="margin-bottom:.7rem">' +
+          '<button type="button" class="btn btn-ghost btn-sm" id="cmAllPresent">الكل حاضر</button>' +
+          '<span class="muted small" id="cmCount"></span></div><ul class="student-list">';
+        list.forEach(function (s, i) {
+          var m = state.cmMarks[s.name];
+          html += '<li class="student-row"><span class="num">' + (i + 1) + '</span><span class="sname">' + esc(s.name) + "</span>" +
+            '<span class="mark-btns">' +
+            '<button type="button" class="mark-btn' + (m === "حاضر" ? " on-present" : "") + '" data-cmname="' + esc(s.name) + '" data-cmmark="حاضر">حاضر</button>' +
+            '<button type="button" class="mark-btn' + (m === "غايب" ? " on-absent" : "") + '" data-cmname="' + esc(s.name) + '" data-cmmark="غايب">غايب</button>' +
+            "</span></li>";
+        });
+        html += '</ul><div class="save-bar"><button type="button" class="btn btn-primary" id="cmSave" style="min-height:3rem;padding-inline:1.6rem">حفظ الرصد</button><span class="save-msg" id="cmMsg"></span></div>';
+        body.innerHTML = html;
+        var cp = 0, ca = 0;
+        list.forEach(function (s) { var m = state.cmMarks[s.name]; if (m === "حاضر") cp++; else if (m === "غايب") ca++; });
+        var cnt = $("cmCount"); if (cnt) cnt.textContent = "حاضر: " + cp + " · غايب: " + ca + " · لم يُسجَّل: " + (list.length - cp - ca);
+        Array.prototype.forEach.call(body.querySelectorAll("[data-cmmark]"), function (b) {
+          b.addEventListener("click", function () {
+            state.cmMarks[b.getAttribute("data-cmname")] = b.getAttribute("data-cmmark");
+            paintCmSheet(Object.keys(state.cmMarks).map(function (n) { return { student_name: n, status: state.cmMarks[n] }; }));
+          });
+        });
+        $("cmAllPresent").addEventListener("click", function () {
+          list.forEach(function (s) { state.cmMarks[s.name] = "حاضر"; });
+          paintCmSheet(list.map(function (s) { return { student_name: s.name, status: "حاضر" }; }));
+        });
+        $("cmSave").addEventListener("click", saveCmSheet);
+      }
+      function saveCmSheet() {
+        var btn = $("cmSave"), msg = $("cmMsg");
+        var day = state.cmDate, sec = state.cmSection, me = state.user.name;
+        var list = studentsOf(sec);
+        if (!list.length) { msg.className = "save-msg err"; msg.textContent = "لا يوجد طلاب في هذه الشعبة."; return; }
+        var rows = list.map(function (s) {
+          return { day: day, student_name: s.name, section: sec, teacher_name: me, status: state.cmMarks[s.name] || "غايب" };
+        });
+        btn.disabled = true; msg.className = "save-msg"; msg.textContent = "جارٍ الحفظ…";
+        api("subject_marks?on_conflict=day,student_name,teacher_name", {
+          method: "POST", body: rows, prefer: "resolution=merge-duplicates,return=minimal"
+        }).then(function () { return refreshSharedDay(day, sec); }).then(function () {
+          msg.className = "save-msg ok"; msg.textContent = "تم حفظ رصد " + rows.length + " طالبًا ✓";
+          toast("تم حفظ رصد المرشد في قاعدة البيانات المركزية");
+        }).catch(function () {
+          msg.className = "save-msg err"; msg.textContent = "فشل الحفظ — تحقق من الاتصال وحاول مجددًا.";
+          toast("فشل الحفظ", true);
+        }).then(function () { btn.disabled = false; });
+      }
+
       function renderNoor() {
         if (!isNoorClerk()) { state.tab = tabsFor()[0].id; renderTabs(); renderTab(); return; }
         if (!state.noorDate) state.noorDate = todayStr();
