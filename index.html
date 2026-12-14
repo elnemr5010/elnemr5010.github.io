@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 14 ديسمبر 2026 — مكالمات المعلمين: حالة توصيل الصوت -->
+        <!-- إصدار الموقع: 14 ديسمبر 2026 — مكالمات المعلمين: خادم وسيط للصوت -->
       </div>
     </div>
 
@@ -4334,11 +4334,15 @@
         CALL.pendingIce = [];
       }
       function newPeerConnection() {
+        /* Metered TURN relay (account created 2026-12-14, free plan): the
+           teachers' networks block direct peer paths, so audio needs this
+           relay. Username/credential are client-side keys by design. */
         var pc = new RTCPeerConnection({ iceServers: [
-          { urls: "stun:stun.l.google.com:19302" },
-          { urls: "stun:stun1.l.google.com:19302" },
-          { urls: "turn:openrelay.metered.ca:80", username: "openrelayproject", credential: "openrelayproject" },
-          { urls: "turn:openrelay.metered.ca:443", username: "openrelayproject", credential: "openrelayproject" }
+          { urls: "stun:stun.relay.metered.ca:80" },
+          { urls: "turn:global.relay.metered.ca:80", username: "202f474be5e05dcd90c4d833", credential: "aE6RFQdWku6YX0i6" },
+          { urls: "turn:global.relay.metered.ca:80?transport=tcp", username: "202f474be5e05dcd90c4d833", credential: "aE6RFQdWku6YX0i6" },
+          { urls: "turn:global.relay.metered.ca:443", username: "202f474be5e05dcd90c4d833", credential: "aE6RFQdWku6YX0i6" },
+          { urls: "turns:global.relay.metered.ca:443?transport=tcp", username: "202f474be5e05dcd90c4d833", credential: "aE6RFQdWku6YX0i6" }
         ] });
         pc.onicecandidate = function (e) {
           if (e.candidate && CALL.peer) callSignal(CALL.peer, "ice", e.candidate.toJSON());

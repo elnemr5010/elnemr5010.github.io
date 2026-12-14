@@ -1,0 +1,14 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>اختبار TURN</title></head>
+<body style="font-family:sans-serif;padding:2rem"><h2>اختبار خادم Metered الوسيط</h2><h3 id="result">جارٍ الاختبار…</h3>
+<script>
+var pc=new RTCPeerConnection({iceServers:[
+ {urls:"turn:global.relay.metered.ca:80",username:"202f474be5e05dcd90c4d833",credential:"aE6RFQdWku6YX0i6"},
+ {urls:"turns:global.relay.metered.ca:443?transport=tcp",username:"202f474be5e05dcd90c4d833",credential:"aE6RFQdWku6YX0i6"}
+],iceTransportPolicy:"relay"});
+pc.createDataChannel("t");
+var found=false;
+pc.onicecandidate=function(e){if(e.candidate&&e.candidate.candidate.indexOf("typ relay")>=0&&!found){found=true;
+ document.getElementById("result").textContent="PASS ✅ الخادم الوسيط شغال (relay)";}};
+pc.createOffer().then(function(o){return pc.setLocalDescription(o);});
+setTimeout(function(){if(!found)document.getElementById("result").textContent="FAIL ❌ مفيش relay";},10000);
+</script></body></html>
