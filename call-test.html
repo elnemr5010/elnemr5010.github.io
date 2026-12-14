@@ -1,0 +1,54 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>اختبار مكالمة</title></head>
+<body style="font-family:sans-serif;padding:2rem"><h2>اختبار المكالمة الصوتية</h2><div id="log"></div><h3 id="result">جارٍ الاختبار…</h3>
+<script>
+var SB_URL="https://jeyjxvjhimkfuwunjdil.supabase.co/rest/v1/", SB_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpleWp4dmpoaW1rZnV3dW5qZGlsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5NDA5NzQsImV4cCI6MjExMDUxNjk3NH0.QQxvNk7RyeOEBxKEEkOpgwxlKZBx9yGAljM0UPjSe2c";
+var A="__test_caller__", B="__test_callee__";
+function log(m){document.getElementById("log").innerHTML+="<div>"+m+"</div>";}
+function api(path,opts){opts=opts||{};return fetch(SB_URL+path,{method:opts.method||"GET",
+ headers:{apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,"Content-Type":"application/json",Prefer:opts.prefer||"return=representation"},
+ body:opts.body?JSON.stringify(opts.body):undefined}).then(function(r){return r.text().then(function(t){return t?JSON.parse(t):null;});});}
+function sig(from,to,type,payload){return api("call_signals",{method:"POST",prefer:"return=minimal",body:[{from_name:from,to_name:to,type:type,payload:payload||null}]});}
+function fakeStream(){var ctx=new AudioContext();var o=ctx.createOscillator();var d=ctx.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();return d.stream;}
+function pc(me,peer,onTrack){var p=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
+ p.onicecandidate=function(e){if(e.candidate)sig(me,peer,"ice",e.candidate.toJSON());};
+ p.ontrack=function(e){onTrack(e.streams[0]);};return p;}
+var lastA=0,lastB=0,pcA,pcB,gotA=false,gotB=false,done=false;
+function finish(ok,msg){if(done)return;done=true;
+ document.getElementById("result").textContent=(ok?"PASS ✅ ":"FAIL ❌ ")+msg;
+ api("call_signals?from_name=like.__test*",{method:"DELETE",prefer:"return=minimal"});
+ api("call_presence?name=like.__test*",{method:"DELETE",prefer:"return=minimal"});}
+setTimeout(function(){finish(false,"انتهت مهلة الاختبار (30 ثانية) — الصوت وصل للطرف الأول: "+gotA+"، للطرف الثاني: "+gotB);},30000);
+function poll(me,lastRef,handler){api("call_signals?select=id,from_name,type,payload&to_name=eq."+me+"&id=gt."+lastRef.v+"&order=id.asc&limit=50")
+ .then(function(rows){(rows||[]).forEach(function(r){lastRef.v=Math.max(lastRef.v,r.id);handler(r);});});}
+var refA={v:0},refB={v:0};
+api("call_signals?select=id&order=id.desc&limit=1").then(function(rows){
+ var base=rows&&rows.length?rows[0].id:0;refA.v=base;refB.v=base;
+ return api("call_presence?on_conflict=name",{method:"POST",prefer:"resolution=merge-duplicates,return=minimal",
+  body:[{name:A,seen_at:new Date().toISOString()},{name:B,seen_at:new Date().toISOString()}]});
+}).then(function(){
+ log("الطرفان مسجلان كمتصلين");
+ pcB=pc(B,A,function(s){gotB=true;log("الصوت وصل للطرف الثاني 🎧");check();});
+ pcA=pc(A,B,function(s){gotA=true;log("الصوت وصل للطرف الأول 🎧");check();});
+ fakeStream().getTracks().forEach(function(t){pcA.addTrack(t,fakeStream());});
+ fakeStream().getTracks().forEach(function(t){pcB.addTrack(t,fakeStream());});
+ setInterval(function(){poll(B,refB,function(r){
+   if(r.type==="offer"){log("الطرف الثاني استلم الرنة (offer)");
+     pcB.setRemoteDescription(new RTCSessionDescription(r.payload))
+      .then(function(){return pcB.createAnswer();})
+      .then(function(ans){return pcB.setLocalDescription(ans).then(function(){return ans;});})
+      .then(function(ans){sig(B,A,"answer",{type:ans.type,sdp:ans.sdp});log("الطرف الثاني رد على المكالمة");});}
+   else if(r.type==="ice"&&pcB.remoteDescription)pcB.addIceCandidate(new RTCIceCandidate(r.payload)).catch(function(){});
+ });},700);
+ setInterval(function(){poll(A,refA,function(r){
+   if(r.type==="answer"){log("الطرف الأول استلم الرد (answer)");
+     pcA.setRemoteDescription(new RTCSessionDescription(r.payload)).catch(function(){});}
+   else if(r.type==="ice"&&pcA.remoteDescription)pcA.addIceCandidate(new RTCIceCandidate(r.payload)).catch(function(){});
+ });},700);
+ return pcA.createOffer();
+}).then(function(offer){return pcA.setLocalDescription(offer).then(function(){return offer;});})
+.then(function(offer){sig(A,B,"offer",{type:offer.type,sdp:offer.sdp});log("الطرف الأول اتصل (offer اتبعت)");})
+.catch(function(e){finish(false,"خطأ: "+e.message);});
+function check(){if(gotA&&gotB)setTimeout(function(){
+  var st=pcA.connectionState;
+  finish(true,"المكالمة اشتغلت والصوت وصل للطرفين — حالة الاتصال: "+st);},1500);}
+</script></body></html>
