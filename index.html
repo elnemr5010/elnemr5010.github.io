@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 14 ديسمبر 2026 — تاب رصد درجات الفترة لكل معلم (درجاته هو بس) -->
+        <!-- إصدار الموقع: 14 ديسمبر 2026 — درجات الفترة بالمادة، كل مادة لوحدها -->
       </div>
     </div>
 
@@ -4087,34 +4087,57 @@
       /* ================= Period grades — every teacher, his own only (user, 2026-12-14) =================
          «رصد درجات الفترة» tab in every teacher's account: he records the period
          grade (out of 20) for the students of HIS sections, per period
-         (الفترة الأولى / الفترة الثانية). Rows live in the period_grades table,
-         keyed by teacher+section+student+period, so re-saving updates in place.
-         Clearing a grade box and saving deletes that student's grade. */
+         (الفترة الأولى / الفترة الثانية) AND per subject — a teacher with two
+         subjects in one section keeps each subject's grades separate, so saving
+         one subject never overwrites the other (user picked this 2026-12-14).
+         Rows live in the period_grades table, keyed by
+         teacher+section+student+period+subject, so re-saving updates in place
+         and each teacher only ever sees his own grades. Clearing a grade box
+         and saving deletes that student's grade. */
+      function gradeSubjects(section) {
+        var seen = {}, out = [];
+        (SCHEDULE[state.user.name] || []).forEach(function (L) {
+          if (L[2] === section && !seen[L[3]]) { seen[L[3]] = true; out.push(L[3]); }
+        });
+        return out;
+      }
       function renderGrades() {
         var secs = mySections();
         if (!state.gradeSection || secs.indexOf(state.gradeSection) < 0) state.gradeSection = secs[0] || null;
         if (!state.gradePeriod) state.gradePeriod = "الفترة الأولى";
+        var subjects = gradeSubjects(state.gradeSection);
+        if (!state.gradeSubject || (subjects.length && subjects.indexOf(state.gradeSubject) < 0)) {
+          state.gradeSubject = subjects[0] || "";
+        }
+        var subjectField = subjects.length
+          ? '<select id="grSubject">' + subjects.map(function (s) {
+              return '<option' + (s === state.gradeSubject ? " selected" : "") + ">" + esc(s) + "</option>";
+            }).join("") + "</select>"
+          : '<input id="grSubject" value="' + esc(state.gradeSubject || "") + '" placeholder="اسم المادة">';
         var html = '<div class="card"><h2 style="margin-top:0">📝 رصد درجات الفترة</h2>' +
           '<div class="toolbar">' +
           '<div class="field"><label for="grSection">الشعبة</label><select id="grSection">' +
           secs.map(function (s) { return '<option' + (s === state.gradeSection ? " selected" : "") + ">" + esc(s) + "</option>"; }).join("") +
           "</select></div>" +
+          '<div class="field"><label for="grSubject">المادة</label>' + subjectField + "</div>" +
           '<div class="field"><label for="grPeriod">الفترة</label><select id="grPeriod">' +
           ["الفترة الأولى", "الفترة الثانية"].map(function (p) { return '<option' + (p === state.gradePeriod ? " selected" : "") + ">" + p + "</option>"; }).join("") +
           "</select></div>" +
           '<div class="muted small" style="padding-bottom:.4rem">الدرجة النهائية من 20</div></div>' +
           '<div id="grBody"><p class="muted">جارٍ التحميل…</p></div></div>';
         $("tabContent").innerHTML = html;
-        $("grSection").addEventListener("change", function () { state.gradeSection = this.value; renderGrades(); });
+        $("grSection").addEventListener("change", function () { state.gradeSection = this.value; state.gradeSubject = null; renderGrades(); });
+        $("grSubject").addEventListener("change", function () { state.gradeSubject = this.value; renderGrades(); });
         $("grPeriod").addEventListener("change", function () { state.gradePeriod = this.value; renderGrades(); });
         loadGrades();
       }
       function loadGrades() {
-        var sec = state.gradeSection, per = state.gradePeriod;
+        var sec = state.gradeSection, per = state.gradePeriod, subj = state.gradeSubject || "";
         api("period_grades?select=student_name,grade&teacher_name=eq." + encodeURIComponent(state.user.name) +
-            "&section=eq." + encodeURIComponent(sec) + "&period_label=eq." + encodeURIComponent(per) + "&limit=500")
+            "&section=eq." + encodeURIComponent(sec) + "&period_label=eq." + encodeURIComponent(per) +
+            "&subject=eq." + encodeURIComponent(subj) + "&limit=500")
           .then(function (rows) {
-            if (state.tab !== "grades" || state.gradeSection !== sec || state.gradePeriod !== per) return;
+            if (state.tab !== "grades" || state.gradeSection !== sec || state.gradePeriod !== per || (state.gradeSubject || "") !== subj) return;
             state.gradesMap = {};
             (rows || []).forEach(function (r) { state.gradesMap[r.student_name] = r.grade; });
             paintGrades();
@@ -4152,7 +4175,8 @@
         $("grPdf").addEventListener("click", exportGradesPdf);
       }
       function saveGrades() {
-        var sec = state.gradeSection, per = state.gradePeriod, teacher = state.user.name;
+        var sec = state.gradeSection, per = state.gradePeriod, subj = state.gradeSubject || "", teacher = state.user.name;
+        if (!subj) { toast("اكتب اسم المادة الأول", true); return; }
         var inputs = Array.prototype.slice.call(document.querySelectorAll(".gr-input"));
         var upserts = [], deletes = [], bad = null;
         inputs.forEach(function (inp) {
@@ -4165,7 +4189,7 @@
           }
           var g = Number(raw);
           if (!isFinite(g) || g < 0 || g > 20) { bad = inp; return; }
-          upserts.push({ teacher_name: teacher, section: sec, student_name: name, period_label: per, grade: g, updated_at: new Date().toISOString() });
+          upserts.push({ teacher_name: teacher, section: sec, student_name: name, period_label: per, subject: subj, grade: g, updated_at: new Date().toISOString() });
         });
         if (bad) {
           bad.style.borderColor = "#b3261e";
@@ -4179,7 +4203,7 @@
         var chain = Promise.resolve();
         if (upserts.length) {
           chain = chain.then(function () {
-            return api("period_grades?on_conflict=teacher_name,section,student_name,period_label",
+            return api("period_grades?on_conflict=teacher_name,section,student_name,period_label,subject",
               { method: "POST", body: upserts, prefer: "resolution=merge-duplicates,return=minimal" });
           });
         }
@@ -4187,11 +4211,12 @@
           chain = chain.then(function () {
             return api("period_grades?teacher_name=eq." + encodeURIComponent(teacher) +
               "&section=eq." + encodeURIComponent(sec) + "&period_label=eq." + encodeURIComponent(per) +
+              "&subject=eq." + encodeURIComponent(subj) +
               "&student_name=eq." + encodeURIComponent(name), { method: "DELETE", prefer: "return=minimal" });
           });
         });
         chain.then(function () {
-          toast("تم حفظ درجات " + per + " — " + sec + " ✅");
+          toast("تم حفظ درجات " + subj + " — " + per + " — " + sec + " ✅");
           if (state.tab === "grades") loadGrades();
         }).catch(function () {
           if (btn) btn.disabled = false;
@@ -4200,21 +4225,21 @@
         });
       }
       function exportGradesPdf() {
-        var sec = state.gradeSection, per = state.gradePeriod;
+        var sec = state.gradeSection, per = state.gradePeriod, subj = state.gradeSubject || "";
         var studs = studentsOf(sec);
         var rows = studs.map(function (s) {
           var v = state.gradesMap[s.name];
           return { name: s.name, status: v === undefined ? "لم تُرصد" : (v + " / 20") };
         });
         var recorded = studs.filter(function (s) { return state.gradesMap[s.name] !== undefined; }).length;
-        var chips = [{ text: "الشعبة: " + sec }, { text: per }, { text: "المعلم: " + state.user.name },
+        var chips = [{ text: "الشعبة: " + sec }, { text: "المادة: " + subj }, { text: per }, { text: "المعلم: " + state.user.name },
                      { text: "اترصد " + recorded + " من " + studs.length, hot: recorded < studs.length }];
         var btn = $("grPdf");
         if (btn) btn.disabled = true;
         toast("جاري تجهيز الـPDF…");
-        reportPdfBlob({ badge: "كشف درجات", title: "درجات " + per + " — " + sec, chips: chips, rows: rows,
+        reportPdfBlob({ badge: "كشف درجات", title: "درجات " + subj + " — " + per + " — " + sec, chips: chips, rows: rows,
                         noSection: true, statusLabel: "الدرجة", emptyText: "لا يوجد طلاب في الشعبة دي" })
-          .then(function (blob) { return sharePdfBlob(blob, "درجات " + per + " " + sec + ".pdf", "درجات " + per + " — " + sec); })
+          .then(function (blob) { return sharePdfBlob(blob, "درجات " + subj + " " + per + " " + sec + ".pdf", "درجات " + subj + " — " + per + " — " + sec); })
           .catch(function () { toast("تعذّر تجهيز الـPDF — حاول مجددًا", true); })
           .then(function () { if (btn) btn.disabled = false; });
       }
