@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 14 ديسمبر 2026 — مكالمات المعلمين: اختبار مايك وتشخيص الرفض -->
+        <!-- إصدار الموقع: 14 ديسمبر 2026 — مكالمات المعلمين: إصلاح وتشخيص أدق -->
       </div>
     </div>
 
@@ -4320,7 +4320,7 @@
           if (CALL.pc.remoteDescription) CALL.pc.addIceCandidate(new RTCIceCandidate(r.payload)).catch(function () {});
           else CALL.pendingIce.push(r.payload);
         } else if (r.type === "micfail" && r.from_name === CALL.peer) {
-          endCallUi("المايك ما اشتغلش عند " + r.from_name + " — خليه يسمح بإذن المايكروفون ويحاول تاني");
+          endCallUi("المكالمة ما كملتش عند " + r.from_name + (r.payload && r.payload.err ? " (" + r.payload.err + ")" : ""));
         } else if (r.type === "decline" && r.from_name === CALL.peer) {
           endCallUi(r.from_name + " رفض المكالمة");
         } else if (r.type === "busy" && r.from_name === CALL.peer) {
@@ -4357,7 +4357,8 @@
         return pc;
       }
       function getMic() {
-        return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+        return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
+          .catch(function () { return navigator.mediaDevices.getUserMedia({ audio: true }); });
       }
       function startCall(name) {
         if (CALL.status !== "idle") return;
@@ -4395,9 +4396,9 @@
           callSignal(peer, "answer", { type: answer.type, sdp: answer.sdp });
           CALL.status = "in-call"; CALL.callStart = Date.now();
           hideCallOverlay(); showCallBar();
-        }).catch(function () {
-          callSignal(peer, "micfail");
-          endCallUi("تعذّر تشغيل المايك عندك — اضغط «🎤 اختبار المايك» في تاب المكالمات واسمح بالإذن");
+        }).catch(function (e) {
+          callSignal(peer, "micfail", { err: (e && (e.name + ": " + e.message)) || "unknown" });
+          endCallUi("المكالمة ما كملتش عندك (" + ((e && e.name) || "خطأ") + ") — جرّب «🎤 اختبار المايك» في تاب المكالمات");
         });
       }
       function declineCall() {
