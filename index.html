@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 14 ديسمبر 2026 — مكالمات صوتية بين المعلمين -->
+        <!-- إصدار الموقع: 14 ديسمبر 2026 — مكالمات المعلمين: اختبار مايك وتشخيص الرفض -->
       </div>
     </div>
 
@@ -4319,6 +4319,8 @@
         } else if (r.type === "ice" && CALL.pc && r.from_name === CALL.peer) {
           if (CALL.pc.remoteDescription) CALL.pc.addIceCandidate(new RTCIceCandidate(r.payload)).catch(function () {});
           else CALL.pendingIce.push(r.payload);
+        } else if (r.type === "micfail" && r.from_name === CALL.peer) {
+          endCallUi("المايك ما اشتغلش عند " + r.from_name + " — خليه يسمح بإذن المايكروفون ويحاول تاني");
         } else if (r.type === "decline" && r.from_name === CALL.peer) {
           endCallUi(r.from_name + " رفض المكالمة");
         } else if (r.type === "busy" && r.from_name === CALL.peer) {
@@ -4334,7 +4336,9 @@
       function newPeerConnection() {
         var pc = new RTCPeerConnection({ iceServers: [
           { urls: "stun:stun.l.google.com:19302" },
-          { urls: "stun:stun1.l.google.com:19302" }
+          { urls: "stun:stun1.l.google.com:19302" },
+          { urls: "turn:openrelay.metered.ca:80", username: "openrelayproject", credential: "openrelayproject" },
+          { urls: "turn:openrelay.metered.ca:443", username: "openrelayproject", credential: "openrelayproject" }
         ] });
         pc.onicecandidate = function (e) {
           if (e.candidate && CALL.peer) callSignal(CALL.peer, "ice", e.candidate.toJSON());
@@ -4392,8 +4396,8 @@
           CALL.status = "in-call"; CALL.callStart = Date.now();
           hideCallOverlay(); showCallBar();
         }).catch(function () {
-          callSignal(peer, "decline");
-          endCallUi("تعذّر تشغيل المايك — اسمح للموقع باستخدام المايكروفون");
+          callSignal(peer, "micfail");
+          endCallUi("تعذّر تشغيل المايك عندك — اضغط «🎤 اختبار المايك» في تاب المكالمات واسمح بالإذن");
         });
       }
       function declineCall() {
@@ -4479,7 +4483,19 @@
         }, 1000);
       }
       function renderCalls() {
-        $("tabContent").innerHTML = '<div class="card"><h2 style="margin-top:0">📞 مكالمات المعلمين</h2><div id="callsBody"><p class="muted">جارٍ التحميل…</p></div></div>';
+        $("tabContent").innerHTML = '<div class="card"><h2 style="margin-top:0">📞 مكالمات المعلمين</h2>' +
+          '<div style="margin-bottom:.8rem"><button type="button" class="btn btn-ghost" id="micTest">🎤 اختبار المايك</button> ' +
+          '<span class="muted small" id="micMsg"></span></div><div id="callsBody"><p class="muted">جارٍ التحميل…</p></div></div>';
+        $("micTest").addEventListener("click", function () {
+          var msg = $("micMsg");
+          msg.textContent = "جارٍ الاختبار…";
+          getMic().then(function (stream) {
+            stream.getTracks().forEach(function (t) { t.stop(); });
+            msg.textContent = "المايك شغال ✅ تقدر تتصل وتستقبل مكالمات";
+          }).catch(function () {
+            msg.textContent = "المايك مش شغال ❌ اسمح للموقع بإذن المايكروفون من إعدادات المتصفح";
+          });
+        });
         loadCallPresence();
       }
       function paintCalls() {
