@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 14 ديسمبر 2026 — تاب نقل الطالب بين شعب نفس الصف بكل سجلاته -->
+        <!-- إصدار الموقع: 14 ديسمبر 2026 — تاب رصد درجات الفترة لاحمد خليفه -->
       </div>
     </div>
 
@@ -673,6 +673,8 @@
         if (state.user.role === "teacher") t.push({ id: "dayabs", label: "غياب اليوم" });
         /* Transfer a student to another section of the SAME grade (user, 2026-12-14). */
         if (state.user.role === "teacher") t.push({ id: "transfer", label: "🔄 نقل طالب" });
+        /* Period grades (out of 20) — احمد خليفه alone (user, 2026-12-14). */
+        if (state.user.role === "teacher" && state.user.name === "احمد خليفه") t.push({ id: "grades", label: "📝 رصد درجات الفترة" });
         /* Student counselor (user, 2026-12-06): جابر عسيري alone among teachers gets a
            follow-up tab with the school-wide absent-all + partial lists and PDF sharing. */
         if (state.user.role === "teacher" && state.user.name === "جابر عسيري") t.push({ id: "counselor", label: "🧭 متابعة المرشد الطلابي" });
@@ -705,6 +707,7 @@
         else if (state.tab === "myatt") renderMyAtt();
         else if (state.tab === "dayabs") renderDayAbs();
         else if (state.tab === "transfer") renderTransfer();
+        else if (state.tab === "grades") renderGrades();
         else if (state.tab === "teachers") renderTeacherAtt();
         else if (state.tab === "report") renderReport();
         else if (state.tab === "schoolday") renderSchoolDay();
@@ -3309,7 +3312,7 @@
           y += 58;
         }
         var items = rep.rows || rep.names.map(function (n) { return { name: n }; });
-        var hasSec = !!rep.rows;
+        var hasSec = !!rep.rows && !rep.noSection;
         var colSec = hasSec ? 250 : 0;
         var slice = items.slice(pageIdx * perPage, (pageIdx + 1) * perPage);
         if (!slice.length) {
@@ -3321,7 +3324,7 @@
           ctx.fillStyle = "#16283f"; rr(ctx, M, y, W - 2 * M, rowH, 10); ctx.fill();
           ctx.fillStyle = "#ffffff"; ctx.font = "700 26px Cairo, sans-serif"; ctx.textAlign = "center";
           ctx.fillText("م", W - M - colNum / 2, y + rowH / 2 + 1);
-          ctx.fillText("الحالة", M + colSt / 2, y + rowH / 2 + 1);
+          ctx.fillText(rep.statusLabel || "الحالة", M + colSt / 2, y + rowH / 2 + 1);
           ctx.textAlign = "right";
           ctx.fillText("اسم الطالب", W - M - colNum - 24, y + rowH / 2 + 1);
           if (hasSec) { ctx.textAlign = "center"; ctx.fillText("الشعبة", M + colSt + colSec / 2, y + rowH / 2 + 1); ctx.textAlign = "right"; }
@@ -4079,6 +4082,140 @@
             toast("النقل ما كملش — اتأكد من النت وحاول تاني", true);
           }
         });
+      }
+      /* ================= Period grades — احمد خليفه only (user, 2026-12-14) =================
+         «رصد درجات الفترة» tab in احمد خليفه's account alone: he records the period
+         grade (out of 20) for the students of HIS sections, per period
+         (الفترة الأولى / الفترة الثانية). Rows live in the period_grades table,
+         keyed by teacher+section+student+period, so re-saving updates in place.
+         Clearing a grade box and saving deletes that student's grade. */
+      function renderGrades() {
+        var secs = mySections();
+        if (!state.gradeSection || secs.indexOf(state.gradeSection) < 0) state.gradeSection = secs[0] || null;
+        if (!state.gradePeriod) state.gradePeriod = "الفترة الأولى";
+        var html = '<div class="card"><h2 style="margin-top:0">📝 رصد درجات الفترة</h2>' +
+          '<div class="toolbar">' +
+          '<div class="field"><label for="grSection">الشعبة</label><select id="grSection">' +
+          secs.map(function (s) { return '<option' + (s === state.gradeSection ? " selected" : "") + ">" + esc(s) + "</option>"; }).join("") +
+          "</select></div>" +
+          '<div class="field"><label for="grPeriod">الفترة</label><select id="grPeriod">' +
+          ["الفترة الأولى", "الفترة الثانية"].map(function (p) { return '<option' + (p === state.gradePeriod ? " selected" : "") + ">" + p + "</option>"; }).join("") +
+          "</select></div>" +
+          '<div class="muted small" style="padding-bottom:.4rem">الدرجة النهائية من 20</div></div>' +
+          '<div id="grBody"><p class="muted">جارٍ التحميل…</p></div></div>';
+        $("tabContent").innerHTML = html;
+        $("grSection").addEventListener("change", function () { state.gradeSection = this.value; renderGrades(); });
+        $("grPeriod").addEventListener("change", function () { state.gradePeriod = this.value; renderGrades(); });
+        loadGrades();
+      }
+      function loadGrades() {
+        var sec = state.gradeSection, per = state.gradePeriod;
+        api("period_grades?select=student_name,grade&teacher_name=eq." + encodeURIComponent(state.user.name) +
+            "&section=eq." + encodeURIComponent(sec) + "&period_label=eq." + encodeURIComponent(per) + "&limit=500")
+          .then(function (rows) {
+            if (state.tab !== "grades" || state.gradeSection !== sec || state.gradePeriod !== per) return;
+            state.gradesMap = {};
+            (rows || []).forEach(function (r) { state.gradesMap[r.student_name] = r.grade; });
+            paintGrades();
+          })
+          .catch(function () {
+            var b = $("grBody");
+            if (b) b.innerHTML = '<p class="muted">تعذّر تحميل الدرجات — اتأكد من النت وحاول تاني.</p>';
+          });
+      }
+      function paintGrades() {
+        var body = $("grBody");
+        if (!body) return;
+        var studs = studentsOf(state.gradeSection);
+        var recorded = studs.filter(function (s) { return state.gradesMap[s.name] !== undefined; });
+        var avg = recorded.length
+          ? (recorded.reduce(function (a, s) { return a + Number(state.gradesMap[s.name]); }, 0) / recorded.length)
+          : null;
+        body.innerHTML =
+          '<div class="toolbar" style="margin-bottom:.8rem"><span class="pr-chip">اترصد ' + recorded.length + " من " + studs.length + "</span>" +
+          (avg !== null ? '<span class="pr-chip">المتوسط ' + (Math.round(avg * 100) / 100) + " / 20</span>" : "") + "</div>" +
+          studs.map(function (s, i) {
+            var v = state.gradesMap[s.name];
+            return '<div style="display:flex;align-items:center;gap:.6rem;padding:.35rem 0;border-bottom:1px dashed var(--border,#e5e7eb)">' +
+              '<span class="muted small" style="min-width:2rem;text-align:center">' + (i + 1) + "</span>" +
+              '<span style="flex:1">' + esc(s.name) + "</span>" +
+              '<input class="gr-input" data-name="' + esc(s.name) + '" type="number" min="0" max="20" step="0.25" inputmode="decimal" ' +
+              'value="' + (v === undefined ? "" : v) + '" placeholder="—" style="width:6.5rem;text-align:center">' +
+              '<span class="muted small">/ 20</span></div>';
+          }).join("") +
+          '<div style="margin-top:1rem;display:flex;gap:.6rem;flex-wrap:wrap;align-items:center">' +
+          '<button type="button" class="btn btn-primary" id="grSave">💾 حفظ الدرجات</button>' +
+          '<button type="button" class="btn btn-ghost" id="grPdf">📤 كشف الدرجات PDF</button>' +
+          '<span class="save-msg" id="grMsg"></span></div>';
+        $("grSave").addEventListener("click", saveGrades);
+        $("grPdf").addEventListener("click", exportGradesPdf);
+      }
+      function saveGrades() {
+        var sec = state.gradeSection, per = state.gradePeriod, teacher = state.user.name;
+        var inputs = Array.prototype.slice.call(document.querySelectorAll(".gr-input"));
+        var upserts = [], deletes = [], bad = null;
+        inputs.forEach(function (inp) {
+          var name = inp.getAttribute("data-name");
+          var raw = String(inp.value || "").trim();
+          inp.style.borderColor = "";
+          if (raw === "") {
+            if (state.gradesMap[name] !== undefined) deletes.push(name);
+            return;
+          }
+          var g = Number(raw);
+          if (!isFinite(g) || g < 0 || g > 20) { bad = inp; return; }
+          upserts.push({ teacher_name: teacher, section: sec, student_name: name, period_label: per, grade: g, updated_at: new Date().toISOString() });
+        });
+        if (bad) {
+          bad.style.borderColor = "#b3261e";
+          bad.focus();
+          toast("في درجة مش صح — الدرجة من 0 لـ20 بس", true);
+          return;
+        }
+        var btn = $("grSave"), msg = $("grMsg");
+        if (btn) btn.disabled = true;
+        if (msg) msg.textContent = "جارٍ الحفظ…";
+        var chain = Promise.resolve();
+        if (upserts.length) {
+          chain = chain.then(function () {
+            return api("period_grades?on_conflict=teacher_name,section,student_name,period_label",
+              { method: "POST", body: upserts, prefer: "resolution=merge-duplicates,return=minimal" });
+          });
+        }
+        deletes.forEach(function (name) {
+          chain = chain.then(function () {
+            return api("period_grades?teacher_name=eq." + encodeURIComponent(teacher) +
+              "&section=eq." + encodeURIComponent(sec) + "&period_label=eq." + encodeURIComponent(per) +
+              "&student_name=eq." + encodeURIComponent(name), { method: "DELETE", prefer: "return=minimal" });
+          });
+        });
+        chain.then(function () {
+          toast("تم حفظ درجات " + per + " — " + sec + " ✅");
+          if (state.tab === "grades") loadGrades();
+        }).catch(function () {
+          if (btn) btn.disabled = false;
+          if (msg) msg.textContent = "";
+          toast("الحفظ ما كملش — اتأكد من النت وحاول تاني", true);
+        });
+      }
+      function exportGradesPdf() {
+        var sec = state.gradeSection, per = state.gradePeriod;
+        var studs = studentsOf(sec);
+        var rows = studs.map(function (s) {
+          var v = state.gradesMap[s.name];
+          return { name: s.name, status: v === undefined ? "لم تُرصد" : (v + " / 20") };
+        });
+        var recorded = studs.filter(function (s) { return state.gradesMap[s.name] !== undefined; }).length;
+        var chips = [{ text: "الشعبة: " + sec }, { text: per }, { text: "المعلم: " + state.user.name },
+                     { text: "اترصد " + recorded + " من " + studs.length, hot: recorded < studs.length }];
+        var btn = $("grPdf");
+        if (btn) btn.disabled = true;
+        toast("جاري تجهيز الـPDF…");
+        reportPdfBlob({ badge: "كشف درجات", title: "درجات " + per + " — " + sec, chips: chips, rows: rows,
+                        noSection: true, statusLabel: "الدرجة", emptyText: "لا يوجد طلاب في الشعبة دي" })
+          .then(function (blob) { return sharePdfBlob(blob, "درجات " + per + " " + sec + ".pdf", "درجات " + per + " — " + sec); })
+          .catch(function () { toast("تعذّر تجهيز الـPDF — حاول مجددًا", true); })
+          .then(function () { if (btn) btn.disabled = false; });
       }
       /* ================= Admin quick student search (user, 2026-12-04) ================= */
       function renderStudentSearch() {
