@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 14 ديسمبر 2026 — مكالمات المعلمين: خادم وسيط للصوت -->
+        <!-- إصدار الموقع: 14 ديسمبر 2026 — مكالمات المعلمين: تشغيل صوت الطرف التاني -->
       </div>
     </div>
 
@@ -4348,10 +4348,10 @@
           if (e.candidate && CALL.peer) callSignal(CALL.peer, "ice", e.candidate.toJSON());
         };
         pc.ontrack = function (e) {
-          var a = $("callAudio");
-          if (!a) { a = document.createElement("audio"); a.id = "callAudio"; a.autoplay = true; document.body.appendChild(a); }
+          var a = unlockCallAudio();
           a.srcObject = e.streams[0];
-          a.play().catch(function () {});
+          var pr = a.play();
+          if (pr && pr.catch) pr.catch(function () {});
         };
         pc.onconnectionstatechange = function () {
           var st = $("callState");
@@ -4368,12 +4368,25 @@
         };
         return pc;
       }
+      function unlockCallAudio() {
+        var a = $("callAudio");
+        if (!a) {
+          a = document.createElement("audio");
+          a.id = "callAudio"; a.autoplay = true; a.playsInline = true;
+          document.body.appendChild(a);
+        }
+        a.muted = false; a.volume = 1;
+        var pr = a.play();
+        if (pr && pr.catch) pr.catch(function () {});
+        return a;
+      }
       function getMic() {
         return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
           .catch(function () { return navigator.mediaDevices.getUserMedia({ audio: true }); });
       }
       function startCall(name) {
         if (CALL.status !== "idle") return;
+        unlockCallAudio();
         CALL.peer = name; CALL.status = "calling"; CALL.pendingIce = [];
         showCallOverlay("📞 جارٍ الاتصال", "بيتصل بـ" + name + "…",
           [{ label: "❌ إلغاء", fn: function () { callSignal(name, "hangup"); endCallUi("ألغيت المكالمة"); } }]);
@@ -4393,6 +4406,7 @@
       }
       function acceptCall() {
         stopRinging();
+        unlockCallAudio();
         var offer = CALL.pendingOffer, peer = CALL.peer;
         getMic().then(function (stream) {
           CALL.stream = stream;
