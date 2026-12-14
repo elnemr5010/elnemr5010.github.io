@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 8 ديسمبر 2026 — إصلاح التحضير بدون إنترنت: مهلة اتصال وتنقّل بين الشعب -->
+        <!-- إصدار الموقع: 14 ديسمبر 2026 — تاب نقل الطالب بين شعب نفس الصف بكل سجلاته -->
       </div>
     </div>
 
@@ -671,6 +671,8 @@
         /* Teacher ATTENDANCE (حضور المعلمين / حضوري وغيابي) removed entirely
            (user, 2026-12-04): the site is about marking STUDENTS only. */
         if (state.user.role === "teacher") t.push({ id: "dayabs", label: "غياب اليوم" });
+        /* Transfer a student to another section of the SAME grade (user, 2026-12-14). */
+        if (state.user.role === "teacher") t.push({ id: "transfer", label: "🔄 نقل طالب" });
         /* Student counselor (user, 2026-12-06): جابر عسيري alone among teachers gets a
            follow-up tab with the school-wide absent-all + partial lists and PDF sharing. */
         if (state.user.role === "teacher" && state.user.name === "جابر عسيري") t.push({ id: "counselor", label: "🧭 متابعة المرشد الطلابي" });
@@ -702,6 +704,7 @@
         else if (state.tab === "sched") renderSchedTab();
         else if (state.tab === "myatt") renderMyAtt();
         else if (state.tab === "dayabs") renderDayAbs();
+        else if (state.tab === "transfer") renderTransfer();
         else if (state.tab === "teachers") renderTeacherAtt();
         else if (state.tab === "report") renderReport();
         else if (state.tab === "schoolday") renderSchoolDay();
@@ -3942,6 +3945,140 @@
             '<div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap"><b style="font-size:1.02rem">' + esc(t) + '</b>' +
             '<span class="pr-chip">' + lessons.length + ' حصة مرصودة</span><span class="pr-chip a">إجمالي الغياب ' + totAbs + '</span></div>' + inner + '</div>';
         }).join("");
+      }
+      /* ================= Transfer student between sections (user, 2026-12-14) =================
+         Teacher tab: if a student sits in the wrong section, the teacher moves him
+         to another section OF THE SAME GRADE only (never a different grade), and
+         every record moves with him automatically — lesson_marks, subject_marks,
+         the shared attendance record (incl. counselor rows) and noor_marks.
+         Display order is students.id order, so the target section is renumbered
+         into a fresh id block with the student inserted at his alphabetical
+         place; marks are name-keyed, so renumbering touches nothing else.
+         Every step is safe to retry: record PATCHes only match rows still in the
+         old section, and the renumber recomputes from a fresh students read. */
+      function gradeOf(section) { return String(section || "").replace(/ شعبة \d+$/, ""); }
+      function renderTransfer() {
+        if (state.transferStudent) { renderTransferDetail(); return; }
+        $("tabContent").innerHTML = '<div class="card"><h2 style="margin-top:0">🔄 نقل طالب بين الشعب</h2>' +
+          '<div class="field"><label for="trQ">اسم الطالب</label><input id="trQ" style="width:100%" placeholder="اكتب جزء من الاسم…"></div>' +
+          '<div id="trResults" style="margin-top:.8rem"></div></div>';
+        var q = $("trQ");
+        q.focus();
+        q.addEventListener("input", function () { paintTransferResults(this.value); });
+      }
+      function paintTransferResults(v) {
+        var box = $("trResults");
+        if (!box) return;
+        var nq = normName(v || "");
+        if (nq.length < 2) { box.innerHTML = ""; return; }
+        var hits = state.students.filter(function (st) { return normName(st.name).indexOf(nq) >= 0; }).slice(0, 30);
+        if (!hits.length) { box.innerHTML = '<p class="muted" style="margin:0">لا يوجد طالب بالاسم ده.</p>'; return; }
+        box.innerHTML = hits.map(function (st) {
+          return '<button type="button" class="btn btn-ghost btn-sm tr-hit" data-id="' + st.id + '" style="margin:0 0 .45rem .45rem;text-align:start">' + esc(st.name) + " · " + esc(st.section) + "</button>";
+        }).join("");
+        Array.prototype.forEach.call(box.querySelectorAll(".tr-hit"), function (b) {
+          b.addEventListener("click", function () {
+            var id = Number(b.getAttribute("data-id"));
+            var st = state.students.filter(function (s) { return s.id === id; })[0];
+            if (!st) return;
+            state.transferStudent = { id: st.id, name: st.name, section: st.section };
+            state.transferTarget = null;
+            renderTransfer();
+          });
+        });
+      }
+      function renderTransferDetail() {
+        var sel = state.transferStudent;
+        var grade = gradeOf(sel.section);
+        var targets = SECTIONS.filter(function (s) { return gradeOf(s) === grade && s !== sel.section; });
+        $("tabContent").innerHTML = '<div class="card"><button type="button" class="btn btn-ghost btn-sm" id="trBack">→ رجوع للبحث</button>' +
+          '<h2 style="margin:.6rem 0 .3rem">' + esc(sel.name) + "</h2>" +
+          '<p class="muted small" style="margin:0 0 .8rem">شعبته الحالية: ' + esc(sel.section) + "</p>" +
+          '<div class="field"><label>ينتقل إلى شعبة</label><div id="trTargets">' +
+          targets.map(function (s) {
+            return '<button type="button" class="btn btn-ghost tr-target" data-section="' + esc(s) + '" style="margin:0 0 .45rem .45rem">' + esc(s) + "</button>";
+          }).join("") + "</div></div>" +
+          '<div id="trConfirm" style="margin-top:.6rem"></div></div>';
+        $("trBack").addEventListener("click", function () { state.transferStudent = null; state.transferTarget = null; renderTransfer(); });
+        Array.prototype.forEach.call($("trTargets").querySelectorAll(".tr-target"), function (b) {
+          b.addEventListener("click", function () {
+            state.transferTarget = b.getAttribute("data-section");
+            Array.prototype.forEach.call($("trTargets").querySelectorAll(".tr-target"), function (x) {
+              x.classList.toggle("btn-primary", x === b);
+              x.classList.toggle("btn-ghost", x !== b);
+            });
+            $("trConfirm").innerHTML = '<p style="margin:0 0 .6rem">سيتم نقل <b>' + esc(sel.name) + "</b> من <b>" + esc(sel.section) +
+              "</b> إلى <b>" + esc(state.transferTarget) + "</b>، وكل سجلاته هتنتقل معاه تلقائيًا.</p>" +
+              '<button type="button" class="btn btn-primary" id="trGo">تأكيد النقل</button> <span class="save-msg" id="trMsg"></span>';
+            $("trGo").addEventListener("click", function () { doTransfer(); });
+          });
+        });
+      }
+      function doTransfer() {
+        var sel = state.transferStudent, target = state.transferTarget;
+        if (!sel || !target) return;
+        if (gradeOf(target) !== gradeOf(sel.section) || target === sel.section) { toast("النقل لشعبة مختلفة في نفس الصف بس", true); return; }
+        var go = $("trGo"), msg = $("trMsg");
+        if (go) go.disabled = true;
+        if (msg) msg.textContent = "جارٍ النقل…";
+        var nm = encodeURIComponent(sel.name), oldSec = encodeURIComponent(sel.section);
+        api("students?select=id,name,section&order=id&limit=1000").then(function (rows) {
+          rows = rows || [];
+          var me = rows.filter(function (r) { return r.id === sel.id; })[0];
+          if (!me) throw new Error("student-gone");
+          if (me.section !== sel.section) throw new Error("already-moved:" + me.section);
+          var roster = rows.filter(function (r) { return r.section === target; });
+          var insertAt = roster.length;
+          for (var i = 0; i < roster.length; i++) {
+            if (normName(roster[i].name) > normName(me.name)) { insertAt = i; break; }
+          }
+          var members = roster.slice();
+          members.splice(insertAt, 0, me);
+          var maxId = rows.reduce(function (m, r) { return Math.max(m, r.id); }, 0);
+          /* 1) every record follows the student */
+          var chain = Promise.resolve();
+          [["lesson_marks", "student_name"], ["subject_marks", "student_name"],
+           ["attendance", "person_name"], ["noor_marks", "student_name"]].forEach(function (t) {
+            chain = chain.then(function () {
+              return api(t[0] + "?" + t[1] + "=eq." + nm + "&section=eq." + oldSec,
+                { method: "PATCH", body: { section: target }, prefer: "return=minimal" });
+            });
+          });
+          /* 2) renumber the target section into a fresh id block (temp ids first,
+                so no id ever collides), student landing at his alphabetical place */
+          members.forEach(function (m, i) {
+            chain = chain.then(function () {
+              return api("students?id=eq." + m.id,
+                { method: "PATCH", body: { id: maxId + 5000 + i }, prefer: "return=minimal" });
+            });
+          });
+          members.forEach(function (m, i) {
+            chain = chain.then(function () {
+              var body = { id: maxId + 1 + i };
+              if (m.id === sel.id) body.section = target;
+              return api("students?id=eq." + (maxId + 5000 + i),
+                { method: "PATCH", body: body, prefer: "return=minimal" });
+            });
+          });
+          return chain;
+        }).then(function () {
+          return loadAll();
+        }).then(function () {
+          try { localStorage.setItem("manarat_cache_v1", JSON.stringify({ people: state.people, students: state.students })); } catch (e) {}
+          toast("تم نقل " + sel.name + " إلى " + target + " بكل سجلاته ✅");
+          state.transferStudent = null; state.transferTarget = null;
+          if (state.tab === "transfer") renderTransfer();
+        }).catch(function (err) {
+          if (go) go.disabled = false;
+          if (msg) msg.textContent = "";
+          var m = String(err && err.message || err);
+          if (m.indexOf("already-moved:") === 0) {
+            toast("الطالب اتنقل خلاص — شعبته دلوقتي " + m.slice(14), true);
+            loadAll().then(function () { state.transferStudent = null; state.transferTarget = null; if (state.tab === "transfer") renderTransfer(); });
+          } else {
+            toast("النقل ما كملش — اتأكد من النت وحاول تاني", true);
+          }
+        });
       }
       /* ================= Admin quick student search (user, 2026-12-04) ================= */
       function renderStudentSearch() {
