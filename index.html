@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 14 ديسمبر 2026 — مكالمات المعلمين: إصلاح وتشخيص أدق -->
+        <!-- إصدار الموقع: 14 ديسمبر 2026 — مكالمات المعلمين: حالة توصيل الصوت -->
       </div>
     </div>
 
@@ -4350,8 +4350,16 @@
           a.play().catch(function () {});
         };
         pc.onconnectionstatechange = function () {
-          if ((pc.connectionState === "failed" || pc.connectionState === "disconnected") && CALL.status === "in-call") {
-            endCallUi("انقطع الاتصال");
+          var st = $("callState");
+          if (st) st.textContent = pc.connectionState === "connected" ? "متصل ✅"
+            : pc.connectionState === "connecting" || pc.connectionState === "new" ? "جارٍ توصيل الصوت…"
+            : pc.connectionState;
+          if (pc.connectionState === "disconnected" && CALL.status === "in-call" && !CALL.restarted) {
+            CALL.restarted = true;
+            try { pc.restartIce(); } catch (e) {}
+          }
+          if (pc.connectionState === "failed" && CALL.status === "in-call") {
+            endCallUi("تعذّر توصيل الصوت بين الجهازين — جرّبوا إيقاف الـVPN أو تغيير الشبكة");
           }
         };
         return pc;
@@ -4416,7 +4424,7 @@
         if (CALL.pc) { try { CALL.pc.close(); } catch (e) {} }
         if (CALL.stream) CALL.stream.getTracks().forEach(function (t) { t.stop(); });
         CALL.pc = null; CALL.stream = null; CALL.peer = null; CALL.status = "idle";
-        CALL.pendingIce = []; CALL.pendingOffer = null; CALL.muted = false;
+        CALL.pendingIce = []; CALL.pendingOffer = null; CALL.muted = false; CALL.restarted = false;
         hideCallOverlay();
         var bar = $("callBar"); if (bar) bar.remove();
         if (msg) toast(msg);
@@ -4466,7 +4474,7 @@
         var bar = document.createElement("div");
         bar.id = "callBar";
         bar.style.cssText = "position:fixed;bottom:0;left:0;right:0;z-index:9998;background:#16283F;color:#fff;padding:.7rem 1rem;display:flex;align-items:center;gap:.8rem;justify-content:center;flex-wrap:wrap";
-        bar.innerHTML = '<span>📞 مكالمة مع <b>' + esc(CALL.peer) + '</b></span><span id="callTimer">00:00</span>' +
+        bar.innerHTML = '<span>📞 مكالمة مع <b>' + esc(CALL.peer) + '</b></span><span id="callState">جارٍ توصيل الصوت…</span><span id="callTimer">00:00</span>' +
           '<button type="button" class="btn btn-ghost" id="callMute">🔇 كتم</button>' +
           '<button type="button" class="btn btn-primary" id="callHang" style="background:#b3261e;border-color:#b3261e">📴 إنهاء</button>';
         document.body.appendChild(bar);
