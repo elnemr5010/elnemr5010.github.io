@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 14 ديسمبر 2026 — تاب رصد درجات الفترة لاحمد خليفه -->
+        <!-- إصدار الموقع: 14 ديسمبر 2026 — تاب رصد درجات الفترة لكل معلم (درجاته هو بس) -->
       </div>
     </div>
 
@@ -673,8 +673,9 @@
         if (state.user.role === "teacher") t.push({ id: "dayabs", label: "غياب اليوم" });
         /* Transfer a student to another section of the SAME grade (user, 2026-12-14). */
         if (state.user.role === "teacher") t.push({ id: "transfer", label: "🔄 نقل طالب" });
-        /* Period grades (out of 20) — احمد خليفه alone (user, 2026-12-14). */
-        if (state.user.role === "teacher" && state.user.name === "احمد خليفه") t.push({ id: "grades", label: "📝 رصد درجات الفترة" });
+        /* Period grades (out of 20) — every teacher, his own grades only
+           (احمد خليفه alone 2026-12-14, opened to all teachers same day). */
+        if (state.user.role === "teacher") t.push({ id: "grades", label: "📝 رصد درجات الفترة" });
         /* Student counselor (user, 2026-12-06): جابر عسيري alone among teachers gets a
            follow-up tab with the school-wide absent-all + partial lists and PDF sharing. */
         if (state.user.role === "teacher" && state.user.name === "جابر عسيري") t.push({ id: "counselor", label: "🧭 متابعة المرشد الطلابي" });
@@ -4083,8 +4084,8 @@
           }
         });
       }
-      /* ================= Period grades — احمد خليفه only (user, 2026-12-14) =================
-         «رصد درجات الفترة» tab in احمد خليفه's account alone: he records the period
+      /* ================= Period grades — every teacher, his own only (user, 2026-12-14) =================
+         «رصد درجات الفترة» tab in every teacher's account: he records the period
          grade (out of 20) for the students of HIS sections, per period
          (الفترة الأولى / الفترة الثانية). Rows live in the period_grades table,
          keyed by teacher+section+student+period, so re-saving updates in place.
