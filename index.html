@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 14 ديسمبر 2026 — مكالمات المعلمين: تشغيل صوت الطرف التاني -->
+        <!-- إصدار الموقع: 14 ديسمبر 2026 — حذف تاب المكالمات -->
       </div>
     </div>
 
@@ -655,7 +655,6 @@
         processPendingShares();
         oqRender();
         flushQueue();
-        startCalls();
       }
 
       /* ================= Tabs ================= */
@@ -677,8 +676,6 @@
         /* Period grades (out of 20) — every teacher, his own grades only
            (احمد خليفه alone 2026-12-14, opened to all teachers same day). */
         if (state.user.role === "teacher") t.push({ id: "grades", label: "📝 رصد درجات الفترة" });
-        /* Voice calls between teachers (user, 2026-12-14): 1-to-1, rings only the chosen teacher. */
-        if (state.user.role === "teacher") t.push({ id: "calls", label: "📞 مكالمات" });
         /* Student counselor (user, 2026-12-06): جابر عسيري alone among teachers gets a
            follow-up tab with the school-wide absent-all + partial lists and PDF sharing. */
         if (state.user.role === "teacher" && state.user.name === "جابر عسيري") t.push({ id: "counselor", label: "🧭 متابعة المرشد الطلابي" });
@@ -712,7 +709,6 @@
         else if (state.tab === "dayabs") renderDayAbs();
         else if (state.tab === "transfer") renderTransfer();
         else if (state.tab === "grades") renderGrades();
-        else if (state.tab === "calls") renderCalls();
         else if (state.tab === "teachers") renderTeacherAtt();
         else if (state.tab === "report") renderReport();
         else if (state.tab === "schoolday") renderSchoolDay();
@@ -4246,303 +4242,6 @@
           .then(function (blob) { return sharePdfBlob(blob, "درجات " + subj + " " + per + " " + sec + ".pdf", "درجات " + subj + " — " + per + " — " + sec); })
           .catch(function () { toast("تعذّر تجهيز الـPDF — حاول مجددًا", true); })
           .then(function () { if (btn) btn.disabled = false; });
-      }
-      /* ================= Teacher voice calls (user, 2026-12-14) =================
-         «📞 مكالمات» tab, teachers only: voice-only 1-to-1 calls. The caller
-         picks exactly who to call and ONLY that teacher's account rings —
-         nobody else is disturbed. Signaling rides on two Supabase tables:
-         call_presence (heartbeat, who is online now) and call_signals
-         (offer/answer/ice/decline/hangup addressed to one named teacher).
-         A teacher receives calls whenever he is logged in with the site open,
-         whatever tab he is on; a closed site cannot ring. */
-      var CALL = { started: false, pc: null, stream: null, peer: null, status: "idle",
-                   lastId: 0, pendingIce: [], ringTimer: null, audioCtx: null,
-                   callStart: 0, tickTimer: null, muted: false, online: {} };
-      function callSignal(to, type, payload) {
-        return api("call_signals", { method: "POST", prefer: "return=minimal",
-          body: [{ from_name: state.user.name, to_name: to, type: type, payload: payload || null }] })
-          .catch(function () {});
-      }
-      function startCalls() {
-        if (CALL.started || !state.user || state.user.role !== "teacher") return;
-        CALL.started = true;
-        /* Skip any stale signals from before this login. */
-        api("call_signals?select=id&order=id.desc&limit=1").then(function (rows) {
-          CALL.lastId = rows && rows.length ? rows[0].id : 0;
-        }).catch(function () {});
-        callHeartbeat();
-        setInterval(callHeartbeat, 10000);
-        setInterval(callPoll, 1500);
-        /* Best-effort cleanup of yesterday's signals. */
-        var cutoff = new Date(Date.now() - 86400000).toISOString();
-        api("call_signals?created_at=lt." + encodeURIComponent(cutoff), { method: "DELETE", prefer: "return=minimal" }).catch(function () {});
-      }
-      function callHeartbeat() {
-        if (!state.user) return;
-        api("call_presence?on_conflict=name", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal",
-          body: [{ name: state.user.name, seen_at: new Date().toISOString() }] }).catch(function () {});
-        if (state.tab === "calls") loadCallPresence();
-      }
-      function loadCallPresence() {
-        api("call_presence?select=name,seen_at&limit=100").then(function (rows) {
-          var now = Date.now();
-          CALL.online = {};
-          (rows || []).forEach(function (r) {
-            if (now - new Date(r.seen_at).getTime() < 30000) CALL.online[r.name] = true;
-          });
-          if (state.tab === "calls") paintCalls();
-        }).catch(function () {});
-      }
-      function callPoll() {
-        if (!state.user) return;
-        api("call_signals?select=id,from_name,type,payload&to_name=eq." + encodeURIComponent(state.user.name) +
-            "&id=gt." + CALL.lastId + "&order=id.asc&limit=50")
-          .then(function (rows) {
-            (rows || []).forEach(function (r) {
-              CALL.lastId = Math.max(CALL.lastId, r.id);
-              handleCallSignal(r);
-            });
-          }).catch(function () {});
-      }
-      function handleCallSignal(r) {
-        if (r.type === "offer") {
-          if (CALL.status !== "idle") { callSignal(r.from_name, "busy"); return; }
-          CALL.peer = r.from_name; CALL.status = "ringing-in"; CALL.pendingOffer = r.payload;
-          showCallOverlay("📞 مكالمة واردة", r.from_name + " بيتصل بيك…",
-            [{ label: "✅ رد", fn: acceptCall }, { label: "❌ رفض", fn: declineCall }]);
-          startRinging();
-          CALL.ringTimer = setTimeout(function () { if (CALL.status === "ringing-in") endCallUi("انتهت الرنة"); }, 45000);
-        } else if (r.type === "answer" && CALL.status === "calling" && r.from_name === CALL.peer) {
-          CALL.pc.setRemoteDescription(new RTCSessionDescription(r.payload)).then(flushIce).catch(function () {});
-          CALL.status = "in-call"; CALL.callStart = Date.now();
-          showCallBar();
-        } else if (r.type === "ice" && CALL.pc && r.from_name === CALL.peer) {
-          if (CALL.pc.remoteDescription) CALL.pc.addIceCandidate(new RTCIceCandidate(r.payload)).catch(function () {});
-          else CALL.pendingIce.push(r.payload);
-        } else if (r.type === "micfail" && r.from_name === CALL.peer) {
-          endCallUi("المكالمة ما كملتش عند " + r.from_name + (r.payload && r.payload.err ? " (" + r.payload.err + ")" : ""));
-        } else if (r.type === "decline" && r.from_name === CALL.peer) {
-          endCallUi(r.from_name + " رفض المكالمة");
-        } else if (r.type === "busy" && r.from_name === CALL.peer) {
-          endCallUi(r.from_name + " مشغول في مكالمة تانية");
-        } else if (r.type === "hangup" && r.from_name === CALL.peer) {
-          endCallUi("انتهت المكالمة");
-        }
-      }
-      function flushIce() {
-        CALL.pendingIce.forEach(function (c) { CALL.pc.addIceCandidate(new RTCIceCandidate(c)).catch(function () {}); });
-        CALL.pendingIce = [];
-      }
-      function newPeerConnection() {
-        /* Metered TURN relay (account created 2026-12-14, free plan): the
-           teachers' networks block direct peer paths, so audio needs this
-           relay. Username/credential are client-side keys by design. */
-        var pc = new RTCPeerConnection({ iceServers: [
-          { urls: "stun:stun.relay.metered.ca:80" },
-          { urls: "turn:global.relay.metered.ca:80", username: "202f474be5e05dcd90c4d833", credential: "aE6RFQdWku6YX0i6" },
-          { urls: "turn:global.relay.metered.ca:80?transport=tcp", username: "202f474be5e05dcd90c4d833", credential: "aE6RFQdWku6YX0i6" },
-          { urls: "turn:global.relay.metered.ca:443", username: "202f474be5e05dcd90c4d833", credential: "aE6RFQdWku6YX0i6" },
-          { urls: "turns:global.relay.metered.ca:443?transport=tcp", username: "202f474be5e05dcd90c4d833", credential: "aE6RFQdWku6YX0i6" }
-        ] });
-        pc.onicecandidate = function (e) {
-          if (e.candidate && CALL.peer) callSignal(CALL.peer, "ice", e.candidate.toJSON());
-        };
-        pc.ontrack = function (e) {
-          var a = unlockCallAudio();
-          a.srcObject = e.streams[0];
-          var pr = a.play();
-          if (pr && pr.catch) pr.catch(function () {});
-        };
-        pc.onconnectionstatechange = function () {
-          var st = $("callState");
-          if (st) st.textContent = pc.connectionState === "connected" ? "متصل ✅"
-            : pc.connectionState === "connecting" || pc.connectionState === "new" ? "جارٍ توصيل الصوت…"
-            : pc.connectionState;
-          if (pc.connectionState === "disconnected" && CALL.status === "in-call" && !CALL.restarted) {
-            CALL.restarted = true;
-            try { pc.restartIce(); } catch (e) {}
-          }
-          if (pc.connectionState === "failed" && CALL.status === "in-call") {
-            endCallUi("تعذّر توصيل الصوت بين الجهازين — جرّبوا إيقاف الـVPN أو تغيير الشبكة");
-          }
-        };
-        return pc;
-      }
-      function unlockCallAudio() {
-        var a = $("callAudio");
-        if (!a) {
-          a = document.createElement("audio");
-          a.id = "callAudio"; a.autoplay = true; a.playsInline = true;
-          document.body.appendChild(a);
-        }
-        a.muted = false; a.volume = 1;
-        var pr = a.play();
-        if (pr && pr.catch) pr.catch(function () {});
-        return a;
-      }
-      function getMic() {
-        return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
-          .catch(function () { return navigator.mediaDevices.getUserMedia({ audio: true }); });
-      }
-      function startCall(name) {
-        if (CALL.status !== "idle") return;
-        unlockCallAudio();
-        CALL.peer = name; CALL.status = "calling"; CALL.pendingIce = [];
-        showCallOverlay("📞 جارٍ الاتصال", "بيتصل بـ" + name + "…",
-          [{ label: "❌ إلغاء", fn: function () { callSignal(name, "hangup"); endCallUi("ألغيت المكالمة"); } }]);
-        getMic().then(function (stream) {
-          CALL.stream = stream;
-          CALL.pc = newPeerConnection();
-          stream.getTracks().forEach(function (t) { CALL.pc.addTrack(t, stream); });
-          return CALL.pc.createOffer();
-        }).then(function (offer) {
-          return CALL.pc.setLocalDescription(offer).then(function () { return offer; });
-        }).then(function (offer) {
-          callSignal(name, "offer", { type: offer.type, sdp: offer.sdp });
-          CALL.ringTimer = setTimeout(function () {
-            if (CALL.status === "calling") { callSignal(name, "hangup"); endCallUi(name + " ما ردش"); }
-          }, 45000);
-        }).catch(function () { endCallUi("تعذّر تشغيل المايك — اسمح للموقع باستخدام المايكروفون"); });
-      }
-      function acceptCall() {
-        stopRinging();
-        unlockCallAudio();
-        var offer = CALL.pendingOffer, peer = CALL.peer;
-        getMic().then(function (stream) {
-          CALL.stream = stream;
-          CALL.pc = newPeerConnection();
-          stream.getTracks().forEach(function (t) { CALL.pc.addTrack(t, stream); });
-          return CALL.pc.setRemoteDescription(new RTCSessionDescription(offer));
-        }).then(function () {
-          flushIce();
-          return CALL.pc.createAnswer();
-        }).then(function (answer) {
-          return CALL.pc.setLocalDescription(answer).then(function () { return answer; });
-        }).then(function (answer) {
-          callSignal(peer, "answer", { type: answer.type, sdp: answer.sdp });
-          CALL.status = "in-call"; CALL.callStart = Date.now();
-          hideCallOverlay(); showCallBar();
-        }).catch(function (e) {
-          callSignal(peer, "micfail", { err: (e && (e.name + ": " + e.message)) || "unknown" });
-          endCallUi("المكالمة ما كملتش عندك (" + ((e && e.name) || "خطأ") + ") — جرّب «🎤 اختبار المايك» في تاب المكالمات");
-        });
-      }
-      function declineCall() {
-        callSignal(CALL.peer, "decline");
-        endCallUi("");
-      }
-      function hangupCall() {
-        if (CALL.peer) callSignal(CALL.peer, "hangup");
-        endCallUi("انتهت المكالمة");
-      }
-      function endCallUi(msg) {
-        stopRinging();
-        if (CALL.ringTimer) clearTimeout(CALL.ringTimer);
-        if (CALL.tickTimer) clearInterval(CALL.tickTimer);
-        if (CALL.pc) { try { CALL.pc.close(); } catch (e) {} }
-        if (CALL.stream) CALL.stream.getTracks().forEach(function (t) { t.stop(); });
-        CALL.pc = null; CALL.stream = null; CALL.peer = null; CALL.status = "idle";
-        CALL.pendingIce = []; CALL.pendingOffer = null; CALL.muted = false; CALL.restarted = false;
-        hideCallOverlay();
-        var bar = $("callBar"); if (bar) bar.remove();
-        if (msg) toast(msg);
-        if (state.tab === "calls") paintCalls();
-      }
-      function startRinging() {
-        try { if (navigator.vibrate) navigator.vibrate([400, 200, 400, 200, 400]); } catch (e) {}
-        var beep = function () {
-          try {
-            CALL.audioCtx = CALL.audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-            var ctx = CALL.audioCtx, o = ctx.createOscillator(), g = ctx.createGain();
-            o.frequency.value = 880; o.type = "sine";
-            g.gain.setValueAtTime(0.15, ctx.currentTime);
-            g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.7);
-            o.connect(g); g.connect(ctx.destination);
-            o.start(); o.stop(ctx.currentTime + 0.7);
-          } catch (e) {}
-        };
-        beep();
-        CALL.ringBeep = setInterval(beep, 1600);
-      }
-      function stopRinging() {
-        if (CALL.ringBeep) { clearInterval(CALL.ringBeep); CALL.ringBeep = null; }
-        try { if (navigator.vibrate) navigator.vibrate(0); } catch (e) {}
-      }
-      function showCallOverlay(title, text, buttons) {
-        hideCallOverlay();
-        var ov = document.createElement("div");
-        ov.id = "callOverlay";
-        ov.style.cssText = "position:fixed;inset:0;background:rgba(10,20,35,.72);z-index:9999;display:flex;align-items:center;justify-content:center;padding:1rem";
-        ov.innerHTML = '<div style="background:#fff;color:#16283F;border-radius:16px;padding:1.4rem;max-width:22rem;width:100%;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.35)">' +
-          '<div style="font-size:1.25rem;font-weight:700;margin-bottom:.4rem">' + esc(title) + "</div>" +
-          '<div style="margin-bottom:1.1rem">' + esc(text) + "</div>" +
-          '<div style="display:flex;gap:.6rem;justify-content:center;flex-wrap:wrap">' +
-          buttons.map(function (b, i) {
-            return '<button type="button" class="btn ' + (i === 0 ? "btn-primary" : "btn-ghost") + '" data-call-btn="' + i + '">' + esc(b.label) + "</button>";
-          }).join("") + "</div></div>";
-        document.body.appendChild(ov);
-        buttons.forEach(function (b, i) {
-          ov.querySelector('[data-call-btn="' + i + '"]').addEventListener("click", b.fn);
-        });
-      }
-      function hideCallOverlay() { var ov = $("callOverlay"); if (ov) ov.remove(); }
-      function showCallBar() {
-        hideCallOverlay();
-        var old = $("callBar"); if (old) old.remove();
-        var bar = document.createElement("div");
-        bar.id = "callBar";
-        bar.style.cssText = "position:fixed;bottom:0;left:0;right:0;z-index:9998;background:#16283F;color:#fff;padding:.7rem 1rem;display:flex;align-items:center;gap:.8rem;justify-content:center;flex-wrap:wrap";
-        bar.innerHTML = '<span>📞 مكالمة مع <b>' + esc(CALL.peer) + '</b></span><span id="callState">جارٍ توصيل الصوت…</span><span id="callTimer">00:00</span>' +
-          '<button type="button" class="btn btn-ghost" id="callMute">🔇 كتم</button>' +
-          '<button type="button" class="btn btn-primary" id="callHang" style="background:#b3261e;border-color:#b3261e">📴 إنهاء</button>';
-        document.body.appendChild(bar);
-        $("callHang").addEventListener("click", hangupCall);
-        $("callMute").addEventListener("click", function () {
-          CALL.muted = !CALL.muted;
-          if (CALL.stream) CALL.stream.getAudioTracks().forEach(function (t) { t.enabled = !CALL.muted; });
-          this.textContent = CALL.muted ? "🔊 إلغاء الكتم" : "🔇 كتم";
-        });
-        CALL.tickTimer = setInterval(function () {
-          var el = $("callTimer");
-          if (!el) return;
-          var s = Math.floor((Date.now() - CALL.callStart) / 1000);
-          el.textContent = String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
-        }, 1000);
-      }
-      function renderCalls() {
-        $("tabContent").innerHTML = '<div class="card"><h2 style="margin-top:0">📞 مكالمات المعلمين</h2>' +
-          '<div style="margin-bottom:.8rem"><button type="button" class="btn btn-ghost" id="micTest">🎤 اختبار المايك</button> ' +
-          '<span class="muted small" id="micMsg"></span></div><div id="callsBody"><p class="muted">جارٍ التحميل…</p></div></div>';
-        $("micTest").addEventListener("click", function () {
-          var msg = $("micMsg");
-          msg.textContent = "جارٍ الاختبار…";
-          getMic().then(function (stream) {
-            stream.getTracks().forEach(function (t) { t.stop(); });
-            msg.textContent = "المايك شغال ✅ تقدر تتصل وتستقبل مكالمات";
-          }).catch(function () {
-            msg.textContent = "المايك مش شغال ❌ اسمح للموقع بإذن المايكروفون من إعدادات المتصفح";
-          });
-        });
-        loadCallPresence();
-      }
-      function paintCalls() {
-        var body = $("callsBody");
-        if (!body) return;
-        var list = teachers().filter(function (p) { return p.name !== state.user.name; });
-        list.sort(function (a, b) {
-          var oa = CALL.online[a.name] ? 0 : 1, ob = CALL.online[b.name] ? 0 : 1;
-          return oa - ob || a.name.localeCompare(b.name, "ar");
-        });
-        body.innerHTML = list.map(function (p) {
-          var on = !!CALL.online[p.name];
-          return '<div style="display:flex;align-items:center;gap:.6rem;padding:.45rem 0;border-bottom:1px dashed var(--border,#e5e7eb)">' +
-            '<span style="width:.65rem;height:.65rem;border-radius:50%;background:' + (on ? "#1f9d55" : "#c4c9d1") + '"></span>' +
-            '<span style="flex:1">' + esc(p.name) + ' <span class="muted small">' + (on ? "متصل الآن" : "غير متصل") + "</span></span>" +
-            '<button type="button" class="btn ' + (on ? "btn-primary" : "btn-ghost") + '" data-call-to="' + esc(p.name) + '"' + (on ? "" : " disabled") + ">📞 اتصال</button></div>";
-        }).join("");
-        Array.prototype.forEach.call(body.querySelectorAll("[data-call-to]"), function (btn) {
-          btn.addEventListener("click", function () { startCall(btn.getAttribute("data-call-to")); });
-        });
       }
       /* ================= Admin quick student search (user, 2026-12-04) ================= */
       function renderStudentSearch() {
