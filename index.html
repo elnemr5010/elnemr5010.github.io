@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 15 ديسمبر 2026 — تقرير المعلم الأسبوعي بتصميم احترافي -->
+        <!-- إصدار الموقع: 15 ديسمبر 2026 — تقرير المعلم الأسبوعي بنفس استايل الكشف -->
       </div>
     </div>
 
@@ -808,64 +808,61 @@
         var W = 1190, H = 1684, c = document.createElement("canvas");
         c.width = W; c.height = H;
         var x = c.getContext("2d");
-        var NAVY = "#16283F", GOLD = "#C9A45C";
-        x.fillStyle = "#F7F4EC"; x.fillRect(0, 0, W, H);
-        x.strokeStyle = GOLD; x.lineWidth = 5; x.strokeRect(24, 24, W - 48, H - 48);
-        x.strokeStyle = NAVY; x.lineWidth = 2; x.strokeRect(38, 38, W - 76, H - 76);
-        x.fillStyle = "#fff"; x.fillRect(56, 52, W - 112, 170);
-        x.strokeStyle = GOLD; x.lineWidth = 2.5; x.strokeRect(56, 52, W - 112, 170);
-        if (letterhead) {
-          var lh = 156, lw = lh * letterhead.width / letterhead.height;
-          x.drawImage(letterhead, (W - lw) / 2, 59, lw, lh);
-        }
-        x.textAlign = "center"; x.fillStyle = NAVY;
-        x.font = "800 44px 'Noto Sans Arabic', sans-serif";
-        x.fillText("كشف طلاب " + sec + " لعام ١٤٤٨هـ", W / 2, 292);
-        x.fillStyle = "#8a6d2f";
-        x.font = "700 31px 'Noto Sans Arabic', sans-serif";
-        x.fillText("تقرير التحضير الأسبوعي — المعلم: " + me, W / 2, 342);
-        x.fillStyle = NAVY;
-        x.font = "700 28px 'Noto Sans Arabic', sans-serif";
-        x.fillText("الأسبوع من " + days[0] + " إلى " + days[4], W / 2, 390);
-        var left = 70, right = W - 70, top = 424;
-        var numW = 66, nameW = 440, dayW = (right - left - numW - nameW) / 5;
-        var headH = 92;
-        var rowH = Math.min(54, (H - top - headH - 170) / Math.max(list.length, 1));
-        function rect(cx, cy, w, hgt, fill) {
-          if (fill) { x.fillStyle = fill; x.fillRect(cx, cy, w, hgt); }
-          x.strokeStyle = "#9aa5b1"; x.lineWidth = 1.4; x.strokeRect(cx, cy, w, hgt);
+        x.fillStyle = "#fff"; x.fillRect(0, 0, W, H);
+        x.strokeStyle = "#000"; x.lineWidth = 4; x.strokeRect(28, 28, W - 56, H - 56);
+        if (letterhead) x.drawImage(letterhead, 48, 44, W - 96, (W - 96) * letterhead.height / letterhead.width);
+        x.fillStyle = "#000"; x.textAlign = "center";
+        x.font = "800 40px 'Noto Sans Arabic', sans-serif";
+        x.fillText("كشف طلاب " + sec + " لعام ١٤٤٨هـ", W / 2, 348);
+        x.font = "700 29px 'Noto Sans Arabic', sans-serif";
+        x.fillText("تقرير التحضير الأسبوعي — المعلم: " + me, W / 2, 400);
+        var MONTHS = ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+        var ORD = ["","الأول","الثاني","الثالث","الرابع","الخامس","السادس","السابع","الثامن","التاسع","العاشر","الحادي عشر","الثاني عشر","الثالث عشر","الرابع عشر","الخامس عشر","السادس عشر","السابع عشر","الثامن عشر","التاسع عشر","العشرون"];
+        var sunday = new Date(days[0] + "T12:00:00");
+        var weekNo = 15 + Math.round((sunday - new Date("2026-12-06T12:00:00")) / 604800000);
+        var left = 60, right = W - 60, top = 436;
+        var numW = 62, nameW = 440, dayW = (right - left - numW - nameW) / 5;
+        var headH1 = 50, headH2 = 48, headH3 = 150;
+        var rowH = Math.min(52, (H - top - headH1 - headH2 - headH3 - 200) / Math.max(list.length, 1));
+        function rect(cx, cy, w, hgt) {
+          x.strokeStyle = "#000"; x.lineWidth = 1.8; x.strokeRect(cx, cy, w, hgt);
         }
         function txt(cx, cy, w, hgt, t, font, color, align) {
           if (!t) return;
           x.fillStyle = color || "#000"; x.font = font;
           x.textAlign = align || "center";
-          x.fillText(t, align === "right" ? cx + w - 16 : cx + w / 2, cy + hgt / 2 + 11);
+          x.fillText(t, align === "right" ? cx + w - 14 : cx + w / 2, cy + hgt / 2 + 11);
         }
-        rect(right - numW, top, numW, headH, NAVY);
-        txt(right - numW, top, numW, headH, "م", "800 30px 'Noto Sans Arabic', sans-serif", "#fff");
-        rect(right - numW - nameW, top, nameW, headH, NAVY);
-        txt(right - numW - nameW, top, nameW, headH, "الاسم رباعياً", "800 30px 'Noto Sans Arabic', sans-serif", "#fff", "right");
+        rect(right - numW, top, numW, headH1 + headH2 + headH3);
+        txt(right - numW, top, numW, headH1, "م", "800 28px 'Noto Sans Arabic', sans-serif");
+        rect(right - numW - nameW, top, nameW, headH1 + headH2 + headH3);
+        txt(right - numW - nameW, top, nameW, headH1, "الاسم رباعياً", "800 28px 'Noto Sans Arabic', sans-serif", "#000", "right");
+        rect(left, top, right - left - numW - nameW, headH1);
+        txt(left, top, right - left - numW - nameW, headH1, "شهر " + MONTHS[sunday.getMonth()], "800 29px 'Noto Sans Arabic', sans-serif");
+        rect(left, top + headH1, right - left - numW - nameW, headH2);
+        txt(left, top + headH1, right - left - numW - nameW, headH2, "الأسبوع " + (ORD[weekNo] || weekNo), "800 27px 'Noto Sans Arabic', sans-serif");
         for (var di = 0; di < 5; di++) {
           var dx = right - numW - nameW - (di + 1) * dayW;
-          rect(dx, top, dayW, headH, "#1d3049");
+          rect(dx, top + headH1 + headH2, dayW, headH3);
           var parts = days[di].split("-");
-          x.fillStyle = "#fff"; x.textAlign = "center";
-          x.font = "800 29px 'Noto Sans Arabic', sans-serif";
-          x.fillText(DAY_NAMES[di], dx + dayW / 2, top + 40);
-          x.fillStyle = GOLD;
-          x.font = "700 26px 'Noto Sans Arabic', sans-serif";
-          x.fillText(Number(parts[2]) + "/" + Number(parts[1]), dx + dayW / 2, top + 76);
+          x.save();
+          x.translate(dx + dayW / 2, top + headH1 + headH2 + headH3 / 2);
+          x.rotate(-Math.PI / 2);
+          x.fillStyle = "#000"; x.textAlign = "center";
+          x.font = "800 27px 'Noto Sans Arabic', sans-serif";
+          x.fillText(DAY_NAMES[di] + " " + Number(parts[2]) + "/" + Number(parts[1]), 0, 9);
+          x.restore();
         }
+        var bodyTop = top + headH1 + headH2 + headH3;
         list.forEach(function (s, i) {
-          var y = top + headH + i * rowH;
-          var fill = i % 2 ? "#F1EBDB" : "#fff";
-          rect(right - numW, y, numW, rowH, fill);
-          txt(right - numW, y, numW, rowH, String(i + 1), "700 26px 'Noto Sans Arabic', sans-serif", NAVY);
-          rect(right - numW - nameW, y, nameW, rowH, fill);
-          txt(right - numW - nameW, y, nameW, rowH, s.name, "700 28px 'Noto Sans Arabic', sans-serif", "#1a1a1a", "right");
+          var y = bodyTop + i * rowH;
+          rect(right - numW, y, numW, rowH);
+          txt(right - numW, y, numW, rowH, String(i + 1), "700 25px 'Noto Sans Arabic', sans-serif");
+          rect(right - numW - nameW, y, nameW, rowH);
+          txt(right - numW - nameW, y, nameW, rowH, s.name, "700 27px 'Noto Sans Arabic', sans-serif", "#000", "right");
           for (var di2 = 0; di2 < 5; di2++) {
             var dx2 = right - numW - nameW - (di2 + 1) * dayW;
-            rect(dx2, y, dayW, rowH, fill);
+            rect(dx2, y, dayW, rowH);
             var mine = rows.filter(function (r) { return r.section === sec && r.day === days[di2] && r.student_name === s.name; });
             var mark = "", color = "#000";
             if (mine.length) {
@@ -874,12 +871,13 @@
               else if (pres === 0) { mark = "✗"; color = "#c00"; }
               else { mark = "✓/✗"; color = "#b8860b"; }
             }
-            txt(dx2, y, dayW, rowH, mark, "900 34px 'Noto Sans Arabic', sans-serif", color);
+            txt(dx2, y, dayW, rowH, mark, "900 32px 'Noto Sans Arabic', sans-serif", color);
           }
         });
-        x.fillStyle = NAVY; x.textAlign = "center";
-        x.font = "800 32px 'Noto Sans Arabic', sans-serif";
-        x.fillText("وكيل المدرسة: عبد الله عبد المجيد وهان", W / 2, H - 80);
+        x.fillStyle = "#000"; x.textAlign = "center";
+        x.font = "800 31px 'Noto Sans Arabic', sans-serif";
+        x.fillText("وكيل المدرسة", W / 2, H - 145);
+        x.fillText("عبد الله عبد المجيد وهان", W / 2, H - 95);
         return c;
       }
       function imagesToPdf(canvases) {
