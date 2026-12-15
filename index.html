@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 15 ديسمبر 2026 — قفل رصد الحصص الساعة 2 الظهر -->
+        <!-- إصدار الموقع: 15 ديسمبر 2026 — تقرير المعلم الأسبوعي للمشاركة -->
       </div>
     </div>
 
@@ -766,6 +766,131 @@
         if (dayStr < today) return true;
         return dayStr === today && Number(v.hour) >= 14;
       }
+
+      /* Weekly teacher report (user, 2026-12-15): register-style PDF of the
+         teacher's own marking for the week of the selected date, one page per
+         section he taught, shared via the normal share bar. Read-only. */
+      function shareWeeklyReport() {
+        var me = state.user.name;
+        var base = new Date(state.attDate + "T12:00:00");
+        var g = base.getDay();
+        var sunday = new Date(base); sunday.setDate(base.getDate() - (g === 6 ? 6 : g === 5 ? 5 : g));
+        var days = [];
+        for (var i = 0; i < 5; i++) {
+          var d = new Date(sunday); d.setDate(sunday.getDate() + i);
+          days.push(d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"));
+        }
+        toast("جارٍ تجهيز تقريرك الأسبوعي…");
+        api("lesson_marks?select=day,student_name,section,period,status&teacher_name=eq." + encodeURIComponent(me) +
+            "&day=gte." + days[0] + "&day=lte." + days[4] + "&order=id.asc&limit=5000")
+        .then(function (rows) {
+          var secs = [];
+          rows.forEach(function (r) { if (secs.indexOf(r.section) < 0) secs.push(r.section); });
+          secs.sort(function (a, b) { return SECTIONS.indexOf(a) - SECTIONS.indexOf(b); });
+          if (!secs.length) { toast("لا يوجد رصد لك في هذا الأسبوع", true); return; }
+          var pages = secs.map(function (sec) { return weeklyReportPage(me, sec, days, rows); });
+          var blob = imagesToPdf(pages);
+          downloadBlob(blob, "تقريري-الأسبوعي-" + me + "-" + days[0] + ".pdf");
+        })
+        .catch(function () { toast("تعذر تجهيز التقرير — حاول مرة أخرى", true); });
+      }
+      function weeklyReportPage(me, sec, days, rows) {
+        var list = studentsOf(sec);
+        var W = 1190, H = 1684, c = document.createElement("canvas");
+        c.width = W; c.height = H;
+        var x = c.getContext("2d");
+        x.fillStyle = "#fff"; x.fillRect(0, 0, W, H);
+        x.strokeStyle = "#000"; x.lineWidth = 4; x.strokeRect(28, 28, W - 56, H - 56);
+        x.fillStyle = "#000"; x.textAlign = "center";
+        x.font = "800 40px 'Noto Sans Arabic', sans-serif";
+        x.fillText("ثانوية منارات المجد الأهلية", W / 2, 105);
+        x.font = "700 32px 'Noto Sans Arabic', sans-serif";
+        x.fillText("تقرير التحضير الأسبوعي — " + me, W / 2, 160);
+        x.font = "800 36px 'Noto Sans Arabic', sans-serif";
+        x.fillText("كشف طلاب " + sec, W / 2, 222);
+        x.font = "700 27px 'Noto Sans Arabic', sans-serif";
+        x.fillText("الأسبوع من " + days[0] + " إلى " + days[4], W / 2, 272);
+        var left = 60, right = W - 60, top = 310;
+        var numW = 64, nameW = 430, dayW = (right - left - numW - nameW) / 5;
+        var rowH = Math.min(52, (H - top - 190) / (list.length + 1));
+        function cell(cx, cy, w, hgt, txt, font, color, align) {
+          x.strokeStyle = "#000"; x.lineWidth = 1.6; x.strokeRect(cx, cy, w, hgt);
+          if (!txt) return;
+          x.fillStyle = color || "#000"; x.font = font; x.textAlign = align || "center";
+          x.fillText(txt, align === "right" ? cx + w - 14 : cx + w / 2, cy + hgt / 2 + 11);
+        }
+        var headFont = "800 27px 'Noto Sans Arabic', sans-serif";
+        cell(right - numW, top, numW, rowH, "م", headFont);
+        cell(right - numW - nameW, top, nameW, rowH, "الاسم رباعياً", headFont, "#000", "right");
+        for (var di = 0; di < 5; di++) {
+          var dx = right - numW - nameW - (di + 1) * dayW;
+          var parts = days[di].split("-");
+          cell(dx, top, dayW, rowH, DAY_NAMES[di] + " " + Number(parts[2]) + "/" + Number(parts[1]), "800 24px 'Noto Sans Arabic', sans-serif");
+        }
+        list.forEach(function (s, i) {
+          var y = top + (i + 1) * rowH;
+          cell(right - numW, y, numW, rowH, String(i + 1), "700 25px 'Noto Sans Arabic', sans-serif");
+          cell(right - numW - nameW, y, nameW, rowH, s.name, "700 26px 'Noto Sans Arabic', sans-serif", "#000", "right");
+          for (var di2 = 0; di2 < 5; di2++) {
+            var dx2 = right - numW - nameW - (di2 + 1) * dayW;
+            var mine = rows.filter(function (r) { return r.section === sec && r.day === days[di2] && r.student_name === s.name; });
+            var mark = "", color = "#000";
+            if (mine.length) {
+              var pres = mine.filter(function (r) { return r.status === "حاضر"; }).length;
+              if (pres === mine.length) { mark = "✓"; color = "#0a7a28"; }
+              else if (pres === 0) { mark = "✗"; color = "#c00"; }
+              else { mark = "✓/✗"; color = "#b8860b"; }
+            }
+            cell(dx2, y, dayW, rowH, mark, "900 30px 'Noto Sans Arabic', sans-serif", color);
+          }
+        });
+        x.fillStyle = "#000"; x.textAlign = "center";
+        x.font = "800 30px 'Noto Sans Arabic', sans-serif";
+        x.fillText("المعلم: " + me, W / 2, H - 110);
+        return c;
+      }
+      function imagesToPdf(canvases) {
+        var objs = [], offsets = [], out = "%PDF-1.4\n";
+        function addObj(body) { objs.push(body); return objs.length; }
+        var pageIds = [], contentIds = [], imgIds = [];
+        canvases.forEach(function (c) {
+          var data = c.toDataURL("image/jpeg", 0.92).split(",")[1];
+          var bin = atob(data);
+          imgIds.push(addObj({ stream: bin, dict: "<< /Type /XObject /Subtype /Image /Width " + c.width + " /Height " + c.height + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + bin.length + " >>" }));
+          contentIds.push(addObj({ stream: "q 595 0 0 842 0 0 cm /Im0 Do Q", dict: "" }));
+          pageIds.push(addObj({ body: "" }));
+        });
+        var pagesId = addObj({ body: "" });
+        var catalogId = addObj({ body: "<< /Type /Catalog /Pages " + pagesId + " 0 R >>" });
+        canvases.forEach(function (c, i) {
+          objs[contentIds[i] - 1].dict = "<< /Length " + objs[contentIds[i] - 1].stream.length + " >>";
+          objs[pageIds[i] - 1].body = "<< /Type /Page /Parent " + pagesId + " 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 " + imgIds[i] + " 0 R >> >> /Contents " + contentIds[i] + " 0 R >>";
+        });
+        objs[pagesId - 1].body = "<< /Type /Pages /Kids [" + pageIds.map(function (id) { return id + " 0 R"; }).join(" ") + "] /Count " + pageIds.length + " >>";
+        var parts = [out], pos = out.length;
+        objs.forEach(function (o, i) {
+          offsets[i] = pos;
+          var head = (i + 1) + " 0 obj\n";
+          if (o.stream !== undefined) {
+            var pre = head + o.dict + "\nstream\n", post = "\nendstream\nendobj\n";
+            parts.push(pre);
+            var bytes = new Uint8Array(o.stream.length);
+            for (var j = 0; j < o.stream.length; j++) bytes[j] = o.stream.charCodeAt(j);
+            parts.push(bytes); parts.push(post);
+            pos += pre.length + bytes.length + post.length;
+          } else {
+            var body = head + o.body + "\nendobj\n";
+            parts.push(body); pos += body.length;
+          }
+        });
+        var xrefPos = pos;
+        var xref = "xref\n0 " + (objs.length + 1) + "\n0000000000 65535 f \n";
+        offsets.forEach(function (off) { xref += String(off).padStart(10, "0") + " 00000 n \n"; });
+        xref += "trailer\n<< /Size " + (objs.length + 1) + " /Root " + catalogId + " 0 R >>\nstartxref\n" + xrefPos + "\n%%EOF";
+        parts.push(xref);
+        return new Blob(parts, { type: "application/pdf" });
+      }
+
       function renderStudentAtt() {
         state.ocrReview = null;
         stopVoiceRec(true);
@@ -796,7 +921,7 @@
         var html = '<div class="toolbar"><div class="field"><label for="attDate">اليوم</label>' +
           '<input type="date" id="attDate" value="' + state.attDate + '"></div>' +
           '<div class="muted small" style="padding-bottom:.4rem">' + esc(fmtDay(state.attDate)) + "</div></div>";
-        if (state.user.role === "teacher") html += '<div id="attBanner"></div><div id="lessonsPanel" style="margin-bottom:1rem"></div>';
+        if (state.user.role === "teacher") html += '<div style="margin-bottom:1rem"><button type="button" class="btn btn-primary" id="weeklyReportBtn">📤 مشاركة تقريري الأسبوعي</button></div><div id="attBanner"></div><div id="lessonsPanel" style="margin-bottom:1rem"></div>';
         if (state.user.role === "teacher" && isWeekendDay(state.attDate)) html += '<div class="card" style="margin-bottom:1rem;text-align:center;padding:1.2rem"><h2 style="margin:0 0 .4rem">🚫 إجازة أسبوعية</h2><p class="muted" style="margin:0">اليوم ده جمعة/سبت — مفيش دراسة، والتحضير والاستيراد مقفولين. اختار يوم دراسي (الأحد–الخميس) من التاريخ فوق.</p></div>';
         else if (state.user.role === "teacher" && isMarkingLocked(state.attDate)) html += '<div class="card" style="margin-bottom:1rem;text-align:center;padding:1.2rem"><h2 style="margin:0 0 .4rem">🔒 رصد اليوم ده اتقفل</h2><p class="muted" style="margin:0">رصد الحصص بيقفل كل يوم الساعة 2 الظهر — تقدر تشوف الرصد بس ما ينفعش تعديل.</p></div>';
         else if (state.user.role === "teacher") html += '<div class="card" style="margin-bottom:1rem"><h2 style="margin-top:0">📥 استيراد جماعي — كشوف فصولك كلها مرة واحدة</h2>' +
@@ -824,6 +949,8 @@
         html += "</div>";
         $("tabContent").innerHTML = html;
         $("attDate").addEventListener("change", function () { state.attDate = this.value; state.attPeriod = null; state.attSubject = null; renderStudentAtt(); });
+        var wrb = $("weeklyReportBtn");
+        if (wrb) wrb.addEventListener("click", shareWeeklyReport);
         Array.prototype.forEach.call(document.querySelectorAll("[data-sec]"), function (b) {
           b.addEventListener("click", function () { state.attSection = b.getAttribute("data-sec"); state.attPeriod = null; state.attSubject = null; renderStudentAtt(); });
         });
