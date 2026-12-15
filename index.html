@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 14 ديسمبر 2026 — حذف تاب المكالمات -->
+        <!-- إصدار الموقع: 15 ديسمبر 2026 — قفل رصد الحصص الساعة 2 الظهر -->
       </div>
     </div>
 
@@ -404,6 +404,17 @@
           if (wBad) {
             toast("اليوم ده إجازة أسبوعية (الجمعة والسبت) — التحضير والاستيراد مقفولين فيه", true);
             return Promise.reject(new Error("weekend-day"));
+          }
+          /* Daily lock (2026-12-15): marking writes for a locked day are
+             rejected — lesson marks, day summaries and the shared record.
+             Noor (noor_marks) stays open for خالد سعيد. */
+          if (/^(lesson_marks|subject_marks|attendance)(\?|$)/.test(path)) {
+            var lBad = null;
+            wRows.forEach(function (r) { if (r && r.day && isMarkingLocked(r.day)) lBad = r.day; });
+            if (lBad) {
+              toast("🔒 رصد اليوم ده اتقفل الساعة 2 الظهر — ما ينفعش تعديل بعد القفل", true);
+              return Promise.reject(new Error("locked-day"));
+            }
           }
         }
         var headers = { apikey: SB_KEY, Authorization: "Bearer " + SB_KEY };
@@ -743,6 +754,18 @@
         var g = new Date(dayStr + "T12:00:00").getDay();
         return g === 5 || g === 6;
       }
+      /* Daily marking lock (user, 2026-12-15): lesson marking for a day closes
+         at 14:00 Riyadh that same day — after that no teacher can record or
+         edit that day (or any earlier day). Noor marking is not locked. */
+      function isMarkingLocked(dayStr) {
+        if (!dayStr) return false;
+        var parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hour12: false }).formatToParts(new Date());
+        var v = {};
+        parts.forEach(function (x) { v[x.type] = x.value; });
+        var today = v.year + "-" + v.month + "-" + v.day;
+        if (dayStr < today) return true;
+        return dayStr === today && Number(v.hour) >= 14;
+      }
       function renderStudentAtt() {
         state.ocrReview = null;
         stopVoiceRec(true);
@@ -775,6 +798,7 @@
           '<div class="muted small" style="padding-bottom:.4rem">' + esc(fmtDay(state.attDate)) + "</div></div>";
         if (state.user.role === "teacher") html += '<div id="attBanner"></div><div id="lessonsPanel" style="margin-bottom:1rem"></div>';
         if (state.user.role === "teacher" && isWeekendDay(state.attDate)) html += '<div class="card" style="margin-bottom:1rem;text-align:center;padding:1.2rem"><h2 style="margin:0 0 .4rem">🚫 إجازة أسبوعية</h2><p class="muted" style="margin:0">اليوم ده جمعة/سبت — مفيش دراسة، والتحضير والاستيراد مقفولين. اختار يوم دراسي (الأحد–الخميس) من التاريخ فوق.</p></div>';
+        else if (state.user.role === "teacher" && isMarkingLocked(state.attDate)) html += '<div class="card" style="margin-bottom:1rem;text-align:center;padding:1.2rem"><h2 style="margin:0 0 .4rem">🔒 رصد اليوم ده اتقفل</h2><p class="muted" style="margin:0">رصد الحصص بيقفل كل يوم الساعة 2 الظهر — تقدر تشوف الرصد بس ما ينفعش تعديل.</p></div>';
         else if (state.user.role === "teacher") html += '<div class="card" style="margin-bottom:1rem"><h2 style="margin-top:0">📥 استيراد جماعي — كشوف فصولك كلها مرة واحدة</h2>' +
           '<label class="btn btn-primary" for="bulkFile" style="cursor:pointer;margin:0">📥 اختيار الملفات…</label>' +
           '<input type="file" id="bulkFile" accept=".xlsx,.xls,.csv" multiple style="display:none">' +
@@ -1888,7 +1912,7 @@
         if (!navigator.onLine) return true;
         if (!err) return false;
         var m = String(err.message || err);
-        if (m === "weekend-day") return false;
+        if (m === "weekend-day" || m === "locked-day") return false;
         if (m.indexOf("HTTP ") === 0) return false;
         return true; /* TypeError: Failed to fetch and friends */
       }
