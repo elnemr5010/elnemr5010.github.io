@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 15 ديسمبر 2026 — تقرير المعلم الأسبوعي بنفس استايل الكشف -->
+        <!-- إصدار الموقع: 15 ديسمبر 2026 — تقرير المعلم الأسبوعي بشكل الكشف كامل -->
       </div>
     </div>
 
@@ -775,15 +775,18 @@
         var me = state.user.name;
         var base = new Date(state.attDate + "T12:00:00");
         var g = base.getDay();
-        var sunday = new Date(base); sunday.setDate(base.getDate() - (g === 6 ? 6 : g === 5 ? 5 : g));
+        var weekSunday = new Date(base); weekSunday.setDate(base.getDate() - (g === 6 ? 6 : g === 5 ? 5 : g));
+        var sunday = new Date(weekSunday.getFullYear(), weekSunday.getMonth(), 1, 12);
+        while (sunday.getDay() !== 0) sunday.setDate(sunday.getDate() + 1);
+        if (weekSunday < sunday) { sunday.setMonth(sunday.getMonth() - 1); sunday.setDate(1); while (sunday.getDay() !== 0) sunday.setDate(sunday.getDate() + 1); }
         var days = [];
-        for (var i = 0; i < 5; i++) {
+        for (var i = 0; i < 28; i++) {
           var d = new Date(sunday); d.setDate(sunday.getDate() + i);
           days.push(d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"));
         }
         toast("جارٍ تجهيز تقريرك الأسبوعي…");
         api("lesson_marks?select=day,student_name,section,period,status&teacher_name=eq." + encodeURIComponent(me) +
-            "&day=gte." + days[0] + "&day=lte." + days[4] + "&order=id.asc&limit=5000")
+            "&day=gte." + days[0] + "&day=lte." + days[27] + "&order=id.asc&limit=5000")
         .then(function (rows) {
           var secs = [];
           rows.forEach(function (r) { if (secs.indexOf(r.section) < 0) secs.push(r.section); });
@@ -791,19 +794,19 @@
           if (!secs.length) { toast("لا يوجد رصد لك في هذا الأسبوع", true); return; }
           var img = new Image();
           img.onload = function () {
-            var pages = secs.map(function (sec) { return weeklyReportPage(me, sec, days, rows, img); });
+            var pages = secs.map(function (sec) { return weeklyReportPage(me, sec, days, rows, img, weekSunday); });
             var blob = imagesToPdf(pages);
             downloadBlob(blob, "تقريري-الأسبوعي-" + me + "-" + days[0] + ".pdf");
           };
           img.onerror = function () {
-            var pages = secs.map(function (sec) { return weeklyReportPage(me, sec, days, rows, null); });
+            var pages = secs.map(function (sec) { return weeklyReportPage(me, sec, days, rows, null, weekSunday); });
             downloadBlob(imagesToPdf(pages), "تقريري-الأسبوعي-" + me + "-" + days[0] + ".pdf");
           };
           img.src = LETTERHEAD_IMG;
         })
         .catch(function () { toast("تعذر تجهيز التقرير — حاول مرة أخرى", true); });
       }
-      function weeklyReportPage(me, sec, days, rows, letterhead) {
+      function weeklyReportPage(me, sec, days, rows, letterhead, weekSunday) {
         var list = studentsOf(sec);
         var W = 1190, H = 1684, c = document.createElement("canvas");
         c.width = W; c.height = H;
@@ -817,61 +820,70 @@
         x.font = "700 29px 'Noto Sans Arabic', sans-serif";
         x.fillText("تقرير التحضير الأسبوعي — المعلم: " + me, W / 2, 400);
         var MONTHS = ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
-        var ORD = ["","الأول","الثاني","الثالث","الرابع","الخامس","السادس","السابع","الثامن","التاسع","العاشر","الحادي عشر","الثاني عشر","الثالث عشر","الرابع عشر","الخامس عشر","السادس عشر","السابع عشر","الثامن عشر","التاسع عشر","العشرون"];
+        var ORD = ["","الأول","الثاني","الثالث","الرابع","الخامس","السادس","السابع","الثامن","التاسع","العاشر","الحادي عشر","الثاني عشر","الثالث عشر","الرابع عشر","الخامس عشر","السادس عشر","السابع عشر","الثامن عشر","التاسع عشر","العشرون","الحادي والعشرون","الثاني والعشرون"];
         var sunday = new Date(days[0] + "T12:00:00");
-        var weekNo = 15 + Math.round((sunday - new Date("2026-12-06T12:00:00")) / 604800000);
+        var baseWeekNo = 15 + Math.round((sunday - new Date("2026-12-06T12:00:00")) / 604800000);
+        var selWeek = Math.round((weekSunday - sunday) / 604800000);
         var left = 60, right = W - 60, top = 436;
-        var numW = 62, nameW = 440, dayW = (right - left - numW - nameW) / 5;
-        var headH1 = 50, headH2 = 48, headH3 = 150;
-        var rowH = Math.min(52, (H - top - headH1 - headH2 - headH3 - 200) / Math.max(list.length, 1));
-        function rect(cx, cy, w, hgt) {
-          x.strokeStyle = "#000"; x.lineWidth = 1.8; x.strokeRect(cx, cy, w, hgt);
+        var numW = 56, nameW = 400, dayW = (right - left - numW - nameW) / 20;
+        var headH1 = 48, headH2 = 46, headH3 = 150;
+        var rowH = Math.min(50, (H - top - headH1 - headH2 - headH3 - 200) / Math.max(list.length, 1));
+        function rect(cx, cy, w, hgt, thickLeft) {
+          x.strokeStyle = "#000"; x.lineWidth = 1.6; x.strokeRect(cx, cy, w, hgt);
+          if (thickLeft) { x.lineWidth = 5; x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx, cy + hgt); x.stroke(); }
         }
         function txt(cx, cy, w, hgt, t, font, color, align) {
           if (!t) return;
           x.fillStyle = color || "#000"; x.font = font;
           x.textAlign = align || "center";
-          x.fillText(t, align === "right" ? cx + w - 14 : cx + w / 2, cy + hgt / 2 + 11);
+          x.fillText(t, align === "right" ? cx + w - 12 : cx + w / 2, cy + hgt / 2 + 10);
         }
         rect(right - numW, top, numW, headH1 + headH2 + headH3);
-        txt(right - numW, top, numW, headH1, "م", "800 28px 'Noto Sans Arabic', sans-serif");
+        txt(right - numW, top, numW, headH1, "م", "800 27px 'Noto Sans Arabic', sans-serif");
         rect(right - numW - nameW, top, nameW, headH1 + headH2 + headH3);
-        txt(right - numW - nameW, top, nameW, headH1, "الاسم رباعياً", "800 28px 'Noto Sans Arabic', sans-serif", "#000", "right");
+        txt(right - numW - nameW, top, nameW, headH1, "الاسم رباعياً", "800 27px 'Noto Sans Arabic', sans-serif", "#000", "right");
         rect(left, top, right - left - numW - nameW, headH1);
-        txt(left, top, right - left - numW - nameW, headH1, "شهر " + MONTHS[sunday.getMonth()], "800 29px 'Noto Sans Arabic', sans-serif");
-        rect(left, top + headH1, right - left - numW - nameW, headH2);
-        txt(left, top + headH1, right - left - numW - nameW, headH2, "الأسبوع " + (ORD[weekNo] || weekNo), "800 27px 'Noto Sans Arabic', sans-serif");
-        for (var di = 0; di < 5; di++) {
-          var dx = right - numW - nameW - (di + 1) * dayW;
-          rect(dx, top + headH1 + headH2, dayW, headH3);
-          var parts = days[di].split("-");
-          x.save();
-          x.translate(dx + dayW / 2, top + headH1 + headH2 + headH3 / 2);
-          x.rotate(-Math.PI / 2);
-          x.fillStyle = "#000"; x.textAlign = "center";
-          x.font = "800 27px 'Noto Sans Arabic', sans-serif";
-          x.fillText(DAY_NAMES[di] + " " + Number(parts[2]) + "/" + Number(parts[1]), 0, 9);
-          x.restore();
+        txt(left, top, right - left - numW - nameW, headH1, "شهر " + MONTHS[sunday.getMonth()], "800 28px 'Noto Sans Arabic', sans-serif");
+        for (var w = 0; w < 4; w++) {
+          var wx = right - numW - nameW - (w + 1) * 5 * dayW;
+          rect(wx, top + headH1, 5 * dayW, headH2, w < 3);
+          txt(wx, top + headH1, 5 * dayW, headH2, "الأسبوع " + (ORD[baseWeekNo + w] || (baseWeekNo + w)), "800 22px 'Noto Sans Arabic', sans-serif");
+          for (var di = 0; di < 5; di++) {
+            var dx = right - numW - nameW - (w * 5 + di + 1) * dayW;
+            rect(dx, top + headH1 + headH2, dayW, headH3, di === 4 && w < 3);
+            var dd = new Date(sunday); dd.setDate(sunday.getDate() + w * 7 + di);
+            x.save();
+            x.translate(dx + dayW / 2, top + headH1 + headH2 + headH3 / 2);
+            x.rotate(-Math.PI / 2);
+            x.fillStyle = "#000"; x.textAlign = "center";
+            x.font = "800 23px 'Noto Sans Arabic', sans-serif";
+            x.fillText(DAY_NAMES[di] + " " + dd.getDate() + "/" + (dd.getMonth() + 1), 0, 8);
+            x.restore();
+          }
         }
         var bodyTop = top + headH1 + headH2 + headH3;
         list.forEach(function (s, i) {
           var y = bodyTop + i * rowH;
           rect(right - numW, y, numW, rowH);
-          txt(right - numW, y, numW, rowH, String(i + 1), "700 25px 'Noto Sans Arabic', sans-serif");
+          txt(right - numW, y, numW, rowH, String(i + 1), "700 24px 'Noto Sans Arabic', sans-serif");
           rect(right - numW - nameW, y, nameW, rowH);
-          txt(right - numW - nameW, y, nameW, rowH, s.name, "700 27px 'Noto Sans Arabic', sans-serif", "#000", "right");
-          for (var di2 = 0; di2 < 5; di2++) {
-            var dx2 = right - numW - nameW - (di2 + 1) * dayW;
-            rect(dx2, y, dayW, rowH);
-            var mine = rows.filter(function (r) { return r.section === sec && r.day === days[di2] && r.student_name === s.name; });
-            var mark = "", color = "#000";
-            if (mine.length) {
-              var pres = mine.filter(function (r) { return r.status === "حاضر"; }).length;
-              if (pres === mine.length) { mark = "✓"; color = "#0a7a28"; }
-              else if (pres === 0) { mark = "✗"; color = "#c00"; }
-              else { mark = "✓/✗"; color = "#b8860b"; }
+          txt(right - numW - nameW, y, nameW, rowH, s.name, "700 25px 'Noto Sans Arabic', sans-serif", "#000", "right");
+          for (var w2 = 0; w2 < 4; w2++) {
+            for (var di2 = 0; di2 < 5; di2++) {
+              var dx2 = right - numW - nameW - (w2 * 5 + di2 + 1) * dayW;
+              rect(dx2, y, dayW, rowH, di2 === 4 && w2 < 3);
+              var mark = "", color = "#000";
+              if (w2 === selWeek) {
+                var mine = rows.filter(function (r) { return r.section === sec && r.day === days[w2 * 7 + di2] && r.student_name === s.name; });
+                if (mine.length) {
+                  var pres = mine.filter(function (r) { return r.status === "حاضر"; }).length;
+                  if (pres === mine.length) { mark = "✓"; color = "#0a7a28"; }
+                  else if (pres === 0) { mark = "✗"; color = "#c00"; }
+                  else { mark = "✓/✗"; color = "#b8860b"; }
+                }
+              }
+              txt(dx2, y, dayW, rowH, mark, "900 26px 'Noto Sans Arabic', sans-serif", color);
             }
-            txt(dx2, y, dayW, rowH, mark, "900 32px 'Noto Sans Arabic', sans-serif", color);
           }
         });
         x.fillStyle = "#000"; x.textAlign = "center";
