@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 15 ديسمبر 2026 — تقرير المعلم الشهري بنفس شكل الكشف -->
+        <!-- إصدار الموقع: 15 ديسمبر 2026 — تقرير المعلم الشهري بتصميم جديد -->
       </div>
     </div>
 
@@ -805,87 +805,93 @@
       }
       function weeklyReportPage(me, sec, days, rows, letterhead) {
         var list = studentsOf(sec);
-        var W = 1190, H = 1684, c = document.createElement("canvas");
+        var W = 1684, H = 1190, c = document.createElement("canvas");
         c.width = W; c.height = H;
         var x = c.getContext("2d");
-        x.fillStyle = "#fff"; x.fillRect(0, 0, W, H);
-        x.strokeStyle = "#000"; x.lineWidth = 4; x.strokeRect(28, 28, W - 56, H - 56);
-        if (letterhead) x.drawImage(letterhead, 48, 44, W - 96, (W - 96) * letterhead.height / letterhead.width);
-        x.fillStyle = "#000"; x.textAlign = "center";
-        x.font = "800 38px 'Noto Sans Arabic', sans-serif";
-        x.fillText("كشف طلاب " + sec + " لعام ١٤٤٨هـ", W / 2, 345);
-        x.font = "700 28px 'Noto Sans Arabic', sans-serif";
-        x.fillText("تقرير التحضير الشهري — المعلم: " + me, W / 2, 398);
+        var NAVY = "#16283F", GOLD = "#C9A45C";
+        x.fillStyle = "#F7F4EC"; x.fillRect(0, 0, W, H);
+        x.strokeStyle = GOLD; x.lineWidth = 5; x.strokeRect(24, 24, W - 48, H - 48);
+        x.strokeStyle = NAVY; x.lineWidth = 2; x.strokeRect(38, 38, W - 76, H - 76);
+        /* letterhead band */
+        x.fillStyle = "#fff"; x.fillRect(56, 52, W - 112, 150);
+        x.strokeStyle = GOLD; x.lineWidth = 2.5; x.strokeRect(56, 52, W - 112, 150);
+        if (letterhead) {
+          var lh = 138, lw = lh * letterhead.width / letterhead.height;
+          x.drawImage(letterhead, (W - lw) / 2, 58, lw, lh);
+        }
+        x.textAlign = "center";
+        x.fillStyle = NAVY;
+        x.font = "800 42px 'Noto Sans Arabic', sans-serif";
+        x.fillText("كشف طلاب " + sec + " لعام ١٤٤٨هـ", W / 2, 262);
+        x.fillStyle = "#8a6d2f";
+        x.font = "700 30px 'Noto Sans Arabic', sans-serif";
+        x.fillText("تقرير التحضير الشهري — المعلم: " + me, W / 2, 308);
         var MONTHS = ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
         var WEEKNAMES = ["الأسبوع الخامس عشر","الأسبوع السادس عشر","الأسبوع السابع عشر","الأسبوع الثامن عشر"];
         var sunday = new Date(days[0] + "T12:00:00");
-        var left = 60, right = W - 60, top = 432;
-        var numW = 56, nameW = 400, dayW = (right - left - numW - nameW) / 20;
-        var headH1 = 46, headH2 = 44, headH3 = 150;
-        var rowH = Math.min(50, (H - top - headH1 - headH2 - headH3 - 210) / Math.max(list.length, 1));
-        function rect(cx, cy, w, hgt, thickLeft) {
-          x.strokeStyle = "#000"; x.lineWidth = 1.6; x.strokeRect(cx, cy, w, hgt);
-          if (thickLeft) { x.lineWidth = 5; x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx, cy + hgt); x.stroke(); }
+        var left = 70, right = W - 70, top = 336;
+        var numW = 62, nameW = 430, dayW = (right - left - numW - nameW) / 20;
+        var headH1 = 48, headH2 = 46, headH3 = 74;
+        var rowH = Math.min(46, (H - top - headH1 - headH2 - headH3 - 150) / Math.max(list.length, 1));
+        function rect(cx, cy, w, hgt, fill, thickLeft) {
+          if (fill) { x.fillStyle = fill; x.fillRect(cx, cy, w, hgt); }
+          x.strokeStyle = "#9aa5b1"; x.lineWidth = 1.3; x.strokeRect(cx, cy, w, hgt);
+          if (thickLeft) { x.strokeStyle = NAVY; x.lineWidth = 5; x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx, cy + hgt); x.stroke(); }
         }
         function txt(cx, cy, w, hgt, t, font, color, align) {
           if (!t) return;
           x.fillStyle = color || "#000"; x.font = font;
           x.textAlign = align || "center";
-          x.fillText(t, align === "right" ? cx + w - 12 : cx + w / 2, cy + hgt / 2 + 10);
+          x.fillText(t, align === "right" ? cx + w - 14 : cx + w / 2, cy + hgt / 2 + 10);
         }
-        /* header rows */
-        rect(right - numW, top, numW, headH1 + headH2 + headH3);
-        txt(right - numW, top, numW, headH1, "م", "800 27px 'Noto Sans Arabic', sans-serif");
-        rect(right - numW - nameW, top, nameW, headH1 + headH2 + headH3);
-        txt(right - numW - nameW, top, nameW, headH1, "الاسم رباعياً", "800 27px 'Noto Sans Arabic', sans-serif", "#000", "right");
-        rect(left, top, right - left - numW - nameW, headH1);
-        txt(left, top, right - left - numW - nameW, headH1, "شهر " + MONTHS[sunday.getMonth()], "800 28px 'Noto Sans Arabic', sans-serif");
+        rect(right - numW, top, numW, headH1 + headH2 + headH3, NAVY);
+        txt(right - numW, top, numW, headH1 + headH2 + headH3, "م", "800 28px 'Noto Sans Arabic', sans-serif", "#fff");
+        rect(right - numW - nameW, top, nameW, headH1 + headH2 + headH3, NAVY);
+        txt(right - numW - nameW, top, nameW, headH1 + headH2 + headH3, "الاسم رباعياً", "800 28px 'Noto Sans Arabic', sans-serif", "#fff", "right");
+        rect(left, top, right - left - numW - nameW, headH1, NAVY);
+        txt(left, top, right - left - numW - nameW, headH1, "شهر " + MONTHS[sunday.getMonth()], "800 29px 'Noto Sans Arabic', sans-serif", GOLD);
         for (var w = 0; w < 4; w++) {
           var wx = right - numW - nameW - (w + 1) * 5 * dayW;
-          rect(wx, top + headH1, 5 * dayW, headH2, w < 3);
-          txt(wx, top + headH1, 5 * dayW, headH2, WEEKNAMES[w], "800 23px 'Noto Sans Arabic', sans-serif");
+          rect(wx, top + headH1, 5 * dayW, headH2, w % 2 ? "#243a56" : "#1d3049", w < 3);
+          txt(wx, top + headH1, 5 * dayW, headH2, WEEKNAMES[w], "800 25px 'Noto Sans Arabic', sans-serif", "#fff");
           for (var di = 0; di < 5; di++) {
             var dx = right - numW - nameW - (w * 5 + di + 1) * dayW;
-            rect(dx, top + headH1 + headH2, dayW, headH3, di === 4 && w < 3);
+            rect(dx, top + headH1 + headH2, dayW, headH3, "#E9E2D0", di === 4 && w < 3);
             var dd = new Date(sunday); dd.setDate(sunday.getDate() + w * 7 + di);
-            x.save();
-            x.translate(dx + dayW / 2, top + headH1 + headH2 + headH3 / 2);
-            x.rotate(-Math.PI / 2);
-            x.fillStyle = "#000"; x.textAlign = "center";
-            x.font = "800 24px 'Noto Sans Arabic', sans-serif";
-            x.fillText(DAY_NAMES[di] + " " + dd.getDate() + "/" + (dd.getMonth() + 1), 0, 8);
-            x.restore();
+            x.fillStyle = NAVY; x.textAlign = "center";
+            x.font = "800 23px 'Noto Sans Arabic', sans-serif";
+            x.fillText(DAY_NAMES[di], dx + dayW / 2, top + headH1 + headH2 + 32);
+            x.font = "700 22px 'Noto Sans Arabic', sans-serif";
+            x.fillText(dd.getDate() + "/" + (dd.getMonth() + 1), dx + dayW / 2, top + headH1 + headH2 + 62);
           }
         }
         var bodyTop = top + headH1 + headH2 + headH3;
         list.forEach(function (s, i) {
           var y = bodyTop + i * rowH;
-          rect(right - numW, y, numW, rowH);
-          txt(right - numW, y, numW, rowH, String(i + 1), "700 24px 'Noto Sans Arabic', sans-serif");
-          rect(right - numW - nameW, y, nameW, rowH);
-          txt(right - numW - nameW, y, nameW, rowH, s.name, "700 25px 'Noto Sans Arabic', sans-serif", "#000", "right");
+          var fill = i % 2 ? "#F1EBDB" : "#fff";
+          rect(right - numW, y, numW, rowH, fill);
+          txt(right - numW, y, numW, rowH, String(i + 1), "700 24px 'Noto Sans Arabic', sans-serif", NAVY);
+          rect(right - numW - nameW, y, nameW, rowH, fill);
+          txt(right - numW - nameW, y, nameW, rowH, s.name, "700 26px 'Noto Sans Arabic', sans-serif", "#1a1a1a", "right");
           for (var w2 = 0; w2 < 4; w2++) {
             for (var di2 = 0; di2 < 5; di2++) {
               var dx2 = right - numW - nameW - (w2 * 5 + di2 + 1) * dayW;
-              rect(dx2, y, dayW, rowH, di2 === 4 && w2 < 3);
+              rect(dx2, y, dayW, rowH, fill, di2 === 4 && w2 < 3);
+              var mine = rows.filter(function (r) { return r.section === sec && r.day === days[w2 * 7 + di2] && r.student_name === s.name; });
               var mark = "", color = "#000";
-              {
-                var mine = rows.filter(function (r) { return r.section === sec && r.day === days[w2 * 7 + di2] && r.student_name === s.name; });
-                if (mine.length) {
-                  var pres = mine.filter(function (r) { return r.status === "حاضر"; }).length;
-                  if (pres === mine.length) { mark = "✓"; color = "#0a7a28"; }
-                  else if (pres === 0) { mark = "✗"; color = "#c00"; }
-                  else { mark = "✓/✗"; color = "#b8860b"; }
-                }
+              if (mine.length) {
+                var pres = mine.filter(function (r) { return r.status === "حاضر"; }).length;
+                if (pres === mine.length) { mark = "✓"; color = "#0a7a28"; }
+                else if (pres === 0) { mark = "✗"; color = "#c00"; }
+                else { mark = "✓/✗"; color = "#b8860b"; }
               }
-              txt(dx2, y, dayW, rowH, mark, "900 26px 'Noto Sans Arabic', sans-serif", color);
+              txt(dx2, y, dayW, rowH, mark, "900 28px 'Noto Sans Arabic', sans-serif", color);
             }
           }
         });
-        x.fillStyle = "#000"; x.textAlign = "center";
+        x.fillStyle = NAVY; x.textAlign = "center";
         x.font = "800 30px 'Noto Sans Arabic', sans-serif";
-        x.fillText("وكيل المدرسة", W / 2, H - 150);
-        x.fillText("عبد الله عبد المجيد وهان", W / 2, H - 100);
+        x.fillText("وكيل المدرسة: عبد الله عبد المجيد وهان", W / 2, H - 66);
         return c;
       }
       function imagesToPdf(canvases) {
@@ -896,14 +902,14 @@
           var data = c.toDataURL("image/jpeg", 0.92).split(",")[1];
           var bin = atob(data);
           imgIds.push(addObj({ stream: bin, dict: "<< /Type /XObject /Subtype /Image /Width " + c.width + " /Height " + c.height + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + bin.length + " >>" }));
-          contentIds.push(addObj({ stream: "q 595 0 0 842 0 0 cm /Im0 Do Q", dict: "" }));
+          contentIds.push(addObj({ stream: "q 842 0 0 595 0 0 cm /Im0 Do Q", dict: "" }));
           pageIds.push(addObj({ body: "" }));
         });
         var pagesId = addObj({ body: "" });
         var catalogId = addObj({ body: "<< /Type /Catalog /Pages " + pagesId + " 0 R >>" });
         canvases.forEach(function (c, i) {
           objs[contentIds[i] - 1].dict = "<< /Length " + objs[contentIds[i] - 1].stream.length + " >>";
-          objs[pageIds[i] - 1].body = "<< /Type /Page /Parent " + pagesId + " 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 " + imgIds[i] + " 0 R >> >> /Contents " + contentIds[i] + " 0 R >>";
+          objs[pageIds[i] - 1].body = "<< /Type /Page /Parent " + pagesId + " 0 R /MediaBox [0 0 842 595] /Resources << /XObject << /Im0 " + imgIds[i] + " 0 R >> >> /Contents " + contentIds[i] + " 0 R >>";
         });
         objs[pagesId - 1].body = "<< /Type /Pages /Kids [" + pageIds.map(function (id) { return id + " 0 R"; }).join(" ") + "] /Count " + pageIds.length + " >>";
         var parts = [out], pos = out.length;
