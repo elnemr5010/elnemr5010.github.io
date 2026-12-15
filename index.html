@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 15 ديسمبر 2026 — تقرير المعلم الأسبوعي للمشاركة -->
+        <!-- إصدار الموقع: 15 ديسمبر 2026 — تقرير المعلم الأسبوعي، عناوين الأيام بالطول -->
       </div>
     </div>
 
@@ -812,7 +812,7 @@
         x.fillText("الأسبوع من " + days[0] + " إلى " + days[4], W / 2, 272);
         var left = 60, right = W - 60, top = 310;
         var numW = 64, nameW = 430, dayW = (right - left - numW - nameW) / 5;
-        var rowH = Math.min(52, (H - top - 190) / (list.length + 1));
+        var rowH = Math.min(52, (H - top - 190) / (list.length + 2.6));
         function cell(cx, cy, w, hgt, txt, font, color, align) {
           x.strokeStyle = "#000"; x.lineWidth = 1.6; x.strokeRect(cx, cy, w, hgt);
           if (!txt) return;
@@ -820,15 +820,23 @@
           x.fillText(txt, align === "right" ? cx + w - 14 : cx + w / 2, cy + hgt / 2 + 11);
         }
         var headFont = "800 27px 'Noto Sans Arabic', sans-serif";
-        cell(right - numW, top, numW, rowH, "م", headFont);
-        cell(right - numW - nameW, top, nameW, rowH, "الاسم رباعياً", headFont, "#000", "right");
+        var headH = rowH * 2.6;
+        cell(right - numW, top, numW, headH, "م", headFont);
+        cell(right - numW - nameW, top, nameW, headH, "الاسم رباعياً", headFont, "#000", "right");
         for (var di = 0; di < 5; di++) {
           var dx = right - numW - nameW - (di + 1) * dayW;
           var parts = days[di].split("-");
-          cell(dx, top, dayW, rowH, DAY_NAMES[di] + " " + Number(parts[2]) + "/" + Number(parts[1]), "800 24px 'Noto Sans Arabic', sans-serif");
+          x.strokeStyle = "#000"; x.lineWidth = 1.6; x.strokeRect(dx, top, dayW, headH);
+          x.save();
+          x.translate(dx + dayW / 2, top + headH / 2);
+          x.rotate(-Math.PI / 2);
+          x.fillStyle = "#000"; x.textAlign = "center";
+          x.font = "800 25px 'Noto Sans Arabic', sans-serif";
+          x.fillText(DAY_NAMES[di] + " " + Number(parts[2]) + "/" + Number(parts[1]), 0, 9);
+          x.restore();
         }
         list.forEach(function (s, i) {
-          var y = top + (i + 1) * rowH;
+          var y = top + headH + i * rowH;
           cell(right - numW, y, numW, rowH, String(i + 1), "700 25px 'Noto Sans Arabic', sans-serif");
           cell(right - numW - nameW, y, nameW, rowH, s.name, "700 26px 'Noto Sans Arabic', sans-serif", "#000", "right");
           for (var di2 = 0; di2 < 5; di2++) {
