@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 15 ديسمبر 2026 — تقرير المعلم الأسبوعي بنفس شكل الكشف -->
+        <!-- إصدار الموقع: 15 ديسمبر 2026 — تقرير المعلم الشهري بنفس شكل الكشف -->
       </div>
     </div>
 
@@ -774,30 +774,30 @@
       function shareWeeklyReport() {
         var me = state.user.name;
         var base = new Date(state.attDate + "T12:00:00");
-        var g = base.getDay();
-        var sunday = new Date(base); sunday.setDate(base.getDate() - (g === 6 ? 6 : g === 5 ? 5 : g));
+        var sunday = new Date(base.getFullYear(), base.getMonth(), 1, 12);
+        while (sunday.getDay() !== 0) sunday.setDate(sunday.getDate() + 1);
         var days = [];
-        for (var i = 0; i < 5; i++) {
+        for (var i = 0; i < 28; i++) {
           var d = new Date(sunday); d.setDate(sunday.getDate() + i);
           days.push(d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"));
         }
-        toast("جارٍ تجهيز تقريرك الأسبوعي…");
+        toast("جارٍ تجهيز تقريرك الشهري…");
         api("lesson_marks?select=day,student_name,section,period,status&teacher_name=eq." + encodeURIComponent(me) +
-            "&day=gte." + days[0] + "&day=lte." + days[4] + "&order=id.asc&limit=5000")
+            "&day=gte." + days[0] + "&day=lte." + days[27] + "&order=id.asc&limit=5000")
         .then(function (rows) {
           var secs = [];
           rows.forEach(function (r) { if (secs.indexOf(r.section) < 0) secs.push(r.section); });
           secs.sort(function (a, b) { return SECTIONS.indexOf(a) - SECTIONS.indexOf(b); });
-          if (!secs.length) { toast("لا يوجد رصد لك في هذا الأسبوع", true); return; }
+          if (!secs.length) { toast("لا يوجد رصد لك في هذا الشهر", true); return; }
           var img = new Image();
           img.onload = function () {
             var pages = secs.map(function (sec) { return weeklyReportPage(me, sec, days, rows, img); });
             var blob = imagesToPdf(pages);
-            downloadBlob(blob, "تقريري-الأسبوعي-" + me + "-" + days[0] + ".pdf");
+            downloadBlob(blob, "تقريري-الشهري-" + me + "-" + days[0] + ".pdf");
           };
           img.onerror = function () {
             var pages = secs.map(function (sec) { return weeklyReportPage(me, sec, days, rows, null); });
-            downloadBlob(imagesToPdf(pages), "تقريري-الأسبوعي-" + me + "-" + days[0] + ".pdf");
+            downloadBlob(imagesToPdf(pages), "تقريري-الشهري-" + me + "-" + days[0] + ".pdf");
           };
           img.src = LETTERHEAD_IMG;
         })
@@ -815,7 +815,7 @@
         x.font = "800 38px 'Noto Sans Arabic', sans-serif";
         x.fillText("كشف طلاب " + sec + " لعام ١٤٤٨هـ", W / 2, 345);
         x.font = "700 28px 'Noto Sans Arabic', sans-serif";
-        x.fillText("تقرير التحضير الأسبوعي — المعلم: " + me, W / 2, 398);
+        x.fillText("تقرير التحضير الشهري — المعلم: " + me, W / 2, 398);
         var MONTHS = ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
         var WEEKNAMES = ["الأسبوع الخامس عشر","الأسبوع السادس عشر","الأسبوع السابع عشر","الأسبوع الثامن عشر"];
         var sunday = new Date(days[0] + "T12:00:00");
@@ -869,8 +869,8 @@
               var dx2 = right - numW - nameW - (w2 * 5 + di2 + 1) * dayW;
               rect(dx2, y, dayW, rowH, di2 === 4 && w2 < 3);
               var mark = "", color = "#000";
-              if (w2 === 0) {
-                var mine = rows.filter(function (r) { return r.section === sec && r.day === days[di2] && r.student_name === s.name; });
+              {
+                var mine = rows.filter(function (r) { return r.section === sec && r.day === days[w2 * 7 + di2] && r.student_name === s.name; });
                 if (mine.length) {
                   var pres = mine.filter(function (r) { return r.status === "حاضر"; }).length;
                   if (pres === mine.length) { mark = "✓"; color = "#0a7a28"; }
@@ -960,7 +960,7 @@
         var html = '<div class="toolbar"><div class="field"><label for="attDate">اليوم</label>' +
           '<input type="date" id="attDate" value="' + state.attDate + '"></div>' +
           '<div class="muted small" style="padding-bottom:.4rem">' + esc(fmtDay(state.attDate)) + "</div></div>";
-        if (state.user.role === "teacher") html += '<div style="margin-bottom:1rem"><button type="button" class="btn btn-primary" id="weeklyReportBtn">📤 مشاركة تقريري الأسبوعي</button></div><div id="attBanner"></div><div id="lessonsPanel" style="margin-bottom:1rem"></div>';
+        if (state.user.role === "teacher") html += '<div style="margin-bottom:1rem"><button type="button" class="btn btn-primary" id="weeklyReportBtn">📤 مشاركة تقريري الشهري</button></div><div id="attBanner"></div><div id="lessonsPanel" style="margin-bottom:1rem"></div>';
         if (state.user.role === "teacher" && isWeekendDay(state.attDate)) html += '<div class="card" style="margin-bottom:1rem;text-align:center;padding:1.2rem"><h2 style="margin:0 0 .4rem">🚫 إجازة أسبوعية</h2><p class="muted" style="margin:0">اليوم ده جمعة/سبت — مفيش دراسة، والتحضير والاستيراد مقفولين. اختار يوم دراسي (الأحد–الخميس) من التاريخ فوق.</p></div>';
         else if (state.user.role === "teacher" && isMarkingLocked(state.attDate)) html += '<div class="card" style="margin-bottom:1rem;text-align:center;padding:1.2rem"><h2 style="margin:0 0 .4rem">🔒 رصد اليوم ده اتقفل</h2><p class="muted" style="margin:0">رصد الحصص بيقفل كل يوم الساعة 2 الظهر — تقدر تشوف الرصد بس ما ينفعش تعديل.</p></div>';
         else if (state.user.role === "teacher") html += '<div class="card" style="margin-bottom:1rem"><h2 style="margin-top:0">📥 استيراد جماعي — كشوف فصولك كلها مرة واحدة</h2>' +
