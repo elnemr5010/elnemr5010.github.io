@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 16 ديسمبر 2026 — تقرير المعلم الأسبوعي، التاريخ تحت اليوم -->
+        <!-- إصدار الموقع: 16 ديسمبر 2026 — مشاركة التقرير الأسبوعي مباشرة -->
       </div>
     </div>
 
@@ -792,15 +792,24 @@
           rows.forEach(function (r) { if (secs.indexOf(r.section) < 0) secs.push(r.section); });
           secs.sort(function (a, b) { return SECTIONS.indexOf(a) - SECTIONS.indexOf(b); });
           if (!secs.length) { toast("لا يوجد رصد لك في هذا الأسبوع", true); return; }
+          function shareReport(pages) {
+            var blob = imagesToPdf(pages);
+            var fname = "تقريري-الأسبوعي-" + me + "-" + days[0] + ".pdf";
+            try {
+              var file = new File([blob], fname, { type: "application/pdf" });
+              if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+                navigator.share({ files: [file], title: fname }).catch(function () {});
+                return;
+              }
+            } catch (e) {}
+            downloadBlob(blob, fname);
+          }
           var img = new Image();
           img.onload = function () {
-            var pages = secs.map(function (sec) { return weeklyReportPage(me, sec, days, rows, img, weekSunday); });
-            var blob = imagesToPdf(pages);
-            downloadBlob(blob, "تقريري-الأسبوعي-" + me + "-" + days[0] + ".pdf");
+            shareReport(secs.map(function (sec) { return weeklyReportPage(me, sec, days, rows, img, weekSunday); }));
           };
           img.onerror = function () {
-            var pages = secs.map(function (sec) { return weeklyReportPage(me, sec, days, rows, null, weekSunday); });
-            downloadBlob(imagesToPdf(pages), "تقريري-الأسبوعي-" + me + "-" + days[0] + ".pdf");
+            shareReport(secs.map(function (sec) { return weeklyReportPage(me, sec, days, rows, null, weekSunday); }));
           };
           img.src = LETTERHEAD_IMG;
         })
