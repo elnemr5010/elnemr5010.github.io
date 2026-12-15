@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 16 ديسمبر 2026 — تقرير المعلم الأسبوعي أسبوع واحد باستايل الكشف -->
+        <!-- إصدار الموقع: 16 ديسمبر 2026 — تقرير المعلم الأسبوعي، التاريخ تحت اليوم -->
       </div>
     </div>
 
@@ -826,7 +826,7 @@
         var weekNo = 15 + Math.round((weekSunday - new Date("2026-12-06T12:00:00")) / 604800000);
         var left = 60, right = W - 60, top = 428;
         var numW = 58, nameW = 452, dayW = (right - left - numW - nameW) / 5;
-        var headH1 = 46, headH2 = 44, headH3 = 140;
+        var headH1 = 46, headH2 = 44, headH3 = 92;
         var rowH = Math.min(48, (H - top - headH1 - headH2 - headH3 - 200) / Math.max(list.length, 1));
         function rect(cx, cy, w, hgt) {
           x.strokeStyle = "#000"; x.lineWidth = 1.6; x.strokeRect(cx, cy, w, hgt);
@@ -849,13 +849,11 @@
           var dx = right - numW - nameW - (di + 1) * dayW;
           rect(dx, top + headH1 + headH2, dayW, headH3);
           var dd = new Date(weekSunday); dd.setDate(weekSunday.getDate() + di);
-          x.save();
-          x.translate(dx + dayW / 2, top + headH1 + headH2 + headH3 / 2);
-          x.rotate(-Math.PI / 2);
           x.fillStyle = "#000"; x.textAlign = "center";
-          x.font = "800 24px 'Noto Sans Arabic', sans-serif";
-          x.fillText(DAY_NAMES[di] + " " + dd.getDate() + "/" + (dd.getMonth() + 1), 0, 8);
-          x.restore();
+          x.font = "800 25px 'Noto Sans Arabic', sans-serif";
+          x.fillText(DAY_NAMES[di], dx + dayW / 2, top + headH1 + headH2 + 38);
+          x.font = "700 24px 'Noto Sans Arabic', sans-serif";
+          x.fillText(dd.getDate() + "/" + (dd.getMonth() + 1), dx + dayW / 2, top + headH1 + headH2 + 72);
         }
         var bodyTop = top + headH1 + headH2 + headH3;
         list.forEach(function (s, i) {
