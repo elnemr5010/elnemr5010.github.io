@@ -2124,7 +2124,7 @@
         }).catch(function () {
           oqFlushing = false; oqRender();
           oqRetryCount++;
-          setTimeout(flushQueue, Math.min(5000 * oqRetryCount, 30000));
+          setTimeout(flushQueue, 3000);
         });
       }
       var oqRetryCount = 0;
@@ -2134,7 +2134,7 @@
       window.addEventListener("pageshow", function () { oqRender(); flushQueue(); });
       window.addEventListener("focus", function () { flushQueue(); });
       document.addEventListener("click", function () { if (oqRead().length) flushQueue(); });
-      setInterval(function () { oqRender(); flushQueue(); }, 15000);
+      setInterval(function () { oqRender(); flushQueue(); }, 3000);
       window.addEventListener("beforeunload", function (e) {
         if (oqRead().length) { e.preventDefault(); e.returnValue = ""; }
       });
