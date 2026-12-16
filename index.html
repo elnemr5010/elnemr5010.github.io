@@ -2133,6 +2133,8 @@
       }
       function oqRender() {
         var bar = document.getElementById("offlineBar");
+        if (bar) { bar.style.display = "none"; return; }
+        return;
         if (!bar) {
           bar = document.createElement("div");
           bar.id = "offlineBar";
