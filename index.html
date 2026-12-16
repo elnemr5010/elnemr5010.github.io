@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 16 ديسمبر 2026 — مشاركة التقرير الأسبوعي مباشرة -->
+        <!-- إصدار الموقع: 16 ديسمبر 2026 — تقوية إرسال التحضير المحفوظ -->
       </div>
     </div>
 
@@ -2099,7 +2099,8 @@
           bar.textContent = "📴 مفيش اتصال بالإنترنت — التحضير بيتحفظ على الجهاز ويتبعت لما النت يرجع" + (n ? " (المحفوظ دلوقتي: " + n + ")" : "");
         } else if (n) {
           bar.style.display = "block"; bar.style.background = "#2f5d8a";
-          bar.textContent = "⏳ فيه " + n + " تحضير محفوظ على الجهاز بيتبعت…";
+          bar.textContent = "⏳ فيه " + n + " تحضير محفوظ على الجهاز بيتبعت… ما تقفلش الموقع لحد ما يوصل (اضغط هنا لإعادة المحاولة)";
+          bar.onclick = function () { oqRetryCount = 0; flushQueue(); };
         } else {
           bar.style.display = "none";
         }
@@ -2120,13 +2121,23 @@
           toast("تم إرسال تحضير كان محفوظًا على الجهاز ✓");
           if (state.tab === "students") { try { loadAttMarks(); } catch (e) {} try { paintLessonsPanel(); } catch (e) {} }
           flushQueue();
-        }).catch(function () { oqFlushing = false; oqRender(); });
+        }).catch(function () {
+          oqFlushing = false; oqRender();
+          oqRetryCount++;
+          setTimeout(flushQueue, Math.min(5000 * oqRetryCount, 30000));
+        });
       }
-      window.addEventListener("online", function () { oqRender(); flushQueue(); });
+      var oqRetryCount = 0;
+      window.addEventListener("online", function () { oqRetryCount = 0; oqRender(); flushQueue(); });
       window.addEventListener("offline", function () { oqRender(); });
       document.addEventListener("visibilitychange", function () { if (!document.hidden) { oqRender(); flushQueue(); } });
       window.addEventListener("pageshow", function () { oqRender(); flushQueue(); });
-      setInterval(function () { oqRender(); flushQueue(); }, 45000);
+      window.addEventListener("focus", function () { flushQueue(); });
+      document.addEventListener("click", function () { if (oqRead().length) flushQueue(); });
+      setInterval(function () { oqRender(); flushQueue(); }, 15000);
+      window.addEventListener("beforeunload", function (e) {
+        if (oqRead().length) { e.preventDefault(); e.returnValue = ""; }
+      });
 
       /* ================= Noor clerk: fully separate marking (خالد سعيد) =================
          His marks live ONLY in the noor_marks table — never in subject_marks, lesson_marks
