@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 16 ديسمبر 2026 — تنبيهات إرسال التحضير -->
+        <!-- إصدار الموقع: 16 ديسمبر 2026 — تأكيد وصول التحضير للسيرفر -->
       </div>
     </div>
 
@@ -1899,6 +1899,18 @@
       /* The lesson save chain on its own (no UI), so the offline queue can
          replay it when the connection returns. marksMap: name -> status;
          anyone missing from the map counts as غايب (the standing rule). */
+      /* Try the direct server save up to 3 times before falling back to the
+         on-device queue, so a momentary network hiccup does not turn an
+         online save into a queued one. */
+      function withRetries(fn, tries) {
+        tries = tries || 3;
+        return fn().catch(function (err) {
+          if (tries <= 1 || !isNetFail(err)) throw err;
+          return new Promise(function (res) { setTimeout(res, 1500); }).then(function () {
+            return withRetries(fn, tries - 1);
+          });
+        });
+      }
       function lessonSaveChain(day, sec, per, sub, me, marksMap) {
         var list = studentsOf(sec);
         var rows = [];
@@ -1944,21 +1956,21 @@
         if (!navigator.onLine) {
           oqAdd({ type: "lesson", teacher: me, day: day, sec: sec, period: per, subject: sub, marks: Object.assign({}, state.attMarks) });
           state.attTouched = {};
-          msg.className = "save-msg ok"; msg.textContent = "📴 مفيش نت — اتحفظ تحضير الحصة على جهازك وهيتبعت تلقائيًا أول ما النت يرجع";
+          msg.className = "save-msg ok"; msg.textContent = "📴 مفيش نت — اتحفظ على جهازك ولسه ما وصلش للسيرفر — هيتبعت تلقائيًا أول ما النت يرجع، ما تقفلش الموقع";
           toast("اتحفظ على الجهاز — هيتبعت لما النت يرجع 📴");
           return;
         }
         btn.disabled = true; msg.className = "save-msg"; msg.textContent = "جارٍ الحفظ…";
-        lessonSaveChain(day, sec, per, sub, me, Object.assign({}, state.attMarks)).then(function () {
+        withRetries(function () { return lessonSaveChain(day, sec, per, sub, me, Object.assign({}, state.attMarks)); }).then(function () {
           state.attTouched = {};
-          msg.className = "save-msg ok"; msg.textContent = "تم حفظ تحضير الحصة " + per + " (" + list.length + " طالبًا) ✓";
-          toast("تم حفظ تحضير الحصة في قاعدة البيانات المركزية");
+          msg.className = "save-msg ok"; msg.textContent = "وصل للسيرفر ✓ تم حفظ تحضير الحصة " + per + " (" + list.length + " طالبًا)";
+          toast("وصل للسيرفر ✓");
           paintLessonsPanel();
         }).catch(function (err) {
           if (isNetFail(err)) {
             oqAdd({ type: "lesson", teacher: me, day: day, sec: sec, period: per, subject: sub, marks: Object.assign({}, state.attMarks) });
             state.attTouched = {};
-            msg.className = "save-msg ok"; msg.textContent = "📴 مفيش نت — اتحفظ تحضير الحصة على جهازك وهيتبعت تلقائيًا أول ما النت يرجع";
+            msg.className = "save-msg ok"; msg.textContent = "📴 مفيش نت — اتحفظ على جهازك ولسه ما وصلش للسيرفر — هيتبعت تلقائيًا أول ما النت يرجع، ما تقفلش الموقع";
             toast("اتحفظ على الجهاز — هيتبعت لما النت يرجع 📴");
           } else {
             msg.className = "save-msg err"; msg.textContent = "فشل الحفظ — تحقق من الاتصال وحاول مجددًا.";
@@ -2016,7 +2028,7 @@
           oqAdd({ type: "day", teacher: state.user.name, day: state.attDate, sec: state.attSection, marks: Object.assign({}, state.attMarks) });
           state.attTouched = {};
           state.attManual = {};
-          msg.className = "save-msg ok"; msg.textContent = "📴 مفيش نت — اتحفظ التحضير على جهازك وهيتبعت تلقائيًا أول ما النت يرجع";
+          msg.className = "save-msg ok"; msg.textContent = "📴 مفيش نت — اتحفظ على جهازك ولسه ما وصلش للسيرفر — هيتبعت تلقائيًا أول ما النت يرجع، ما تقفلش الموقع";
           toast("اتحفظ على الجهاز — هيتبعت لما النت يرجع 📴");
           return;
         }
@@ -2032,17 +2044,17 @@
             method: "POST", body: rows, prefer: "resolution=merge-duplicates,return=minimal"
           });
         }
-        saveChain.then(function () {
+        withRetries(function () { return saveChain; }).then(function () {
           state.attTouched = {};
           state.attManual = {};
-          msg.className = "save-msg ok"; msg.textContent = "تم حفظ حضور " + rows.length + " طالبًا بنجاح ✓";
-          toast("تم حفظ الحضور في قاعدة البيانات المركزية");
+          msg.className = "save-msg ok"; msg.textContent = "وصل للسيرفر ✓ تم حفظ حضور " + rows.length + " طالبًا";
+          toast("وصل للسيرفر ✓");
         }).catch(function (err) {
           if (isNetFail(err) && state.user && state.user.role === "teacher") {
             oqAdd({ type: "day", teacher: state.user.name, day: state.attDate, sec: state.attSection, marks: Object.assign({}, state.attMarks) });
             state.attTouched = {};
             state.attManual = {};
-            msg.className = "save-msg ok"; msg.textContent = "📴 مفيش نت — اتحفظ التحضير على جهازك وهيتبعت تلقائيًا أول ما النت يرجع";
+            msg.className = "save-msg ok"; msg.textContent = "📴 مفيش نت — اتحفظ على جهازك ولسه ما وصلش للسيرفر — هيتبعت تلقائيًا أول ما النت يرجع، ما تقفلش الموقع";
             toast("اتحفظ على الجهاز — هيتبعت لما النت يرجع 📴");
           } else {
             msg.className = "save-msg err"; msg.textContent = "فشل الحفظ — تحقق من الاتصال وحاول مجددًا.";
