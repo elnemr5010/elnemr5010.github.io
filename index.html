@@ -2036,15 +2036,17 @@
         // Write THIS teacher's own sheet first (keyed by his name — no other teacher's
         // sheet is ever touched), then rebuild the shared day record from ALL teachers'
         // sheets, so his save can never erase another teacher's absence. (2026-12-01)
-        var saveChain;
+        var saveFn;
         if (state.user && state.user.role === "teacher") {
-          saveChain = syncDaySheetSave(state.attDate, state.attSection);
+          saveFn = function () { return syncDaySheetSave(state.attDate, state.attSection); };
         } else {
-          saveChain = api("attendance?on_conflict=day,kind,person_name,section", {
-            method: "POST", body: rows, prefer: "resolution=merge-duplicates,return=minimal"
-          });
+          saveFn = function () {
+            return api("attendance?on_conflict=day,kind,person_name,section", {
+              method: "POST", body: rows, prefer: "resolution=merge-duplicates,return=minimal"
+            });
+          };
         }
-        withRetries(function () { return saveChain; }).then(function () {
+        withRetries(saveFn).then(function () {
           state.attTouched = {};
           state.attManual = {};
           msg.className = "save-msg ok"; msg.textContent = "وصل للسيرفر ✓ تم حفظ حضور " + rows.length + " طالبًا";
