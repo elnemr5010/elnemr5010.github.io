@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 16 ديسمبر 2026 — تأكيد وصول التحضير للسيرفر -->
+        <!-- إصدار الموقع: 16 ديسمبر 2026 — تنظيف التحضير المحفوظ القديم -->
       </div>
     </div>
 
@@ -412,7 +412,7 @@
             var lBad = null;
             wRows.forEach(function (r) { if (r && r.day && isMarkingLocked(r.day)) lBad = r.day; });
             if (lBad) {
-              toast("🔒 رصد اليوم ده اتقفل الساعة 2 الظهر — ما ينفعش تعديل بعد القفل", true);
+              if (!window.__oqFlushingNow) toast("🔒 رصد اليوم ده اتقفل الساعة 2 الظهر — ما ينفعش تعديل بعد القفل", true);
               return Promise.reject(new Error("locked-day"));
             }
           }
@@ -2157,18 +2157,23 @@
         var me = state.user.name, job = null;
         oqRead().forEach(function (j) { if (!job && j.teacher === me) job = j; });
         if (!job) { oqRender(); return; }
-        oqFlushing = true; oqRender();
+        if (isMarkingLocked(job.day)) {
+          oqWrite(oqRead().filter(function (j) { return j.id !== job.id; }));
+          flushQueue();
+          return;
+        }
+        oqFlushing = true; window.__oqFlushingNow = true; oqRender();
         var p = job.type === "lesson"
           ? lessonSaveChain(job.day, job.sec, job.period, job.subject, job.teacher, job.marks)
           : syncDaySheetSave(job.day, job.sec, job.marks);
         p.then(function () {
           oqWrite(oqRead().filter(function (j) { return j.id !== job.id; }));
-          oqFlushing = false;
+          oqFlushing = false; window.__oqFlushingNow = false;
           toast("تم إرسال تحضير كان محفوظًا على الجهاز ✓");
           if (state.tab === "students") { try { loadAttMarks(); } catch (e) {} try { paintLessonsPanel(); } catch (e) {} }
           flushQueue();
         }).catch(function () {
-          oqFlushing = false; oqRender();
+          oqFlushing = false; window.__oqFlushingNow = false; oqRender();
           oqRetryCount++;
           setTimeout(flushQueue, 3000);
         });
