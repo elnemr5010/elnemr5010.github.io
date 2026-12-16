@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 16 ديسمبر 2026 — تقوية إرسال التحضير المحفوظ -->
+        <!-- إصدار الموقع: 16 ديسمبر 2026 — إرسال التحضير المحفوظ في الخلفية -->
       </div>
     </div>
 
@@ -2057,7 +2057,38 @@
          the shared record exactly like an online save, so the admin sees it. */
       var OQ_KEY = "manarat_offline_queue_v1";
       function oqRead() { try { return JSON.parse(localStorage.getItem(OQ_KEY) || "[]"); } catch (e) { return []; } }
-      function oqWrite(q) { try { localStorage.setItem(OQ_KEY, JSON.stringify(q)); } catch (e) {} oqRender(); }
+      function oqWrite(q) {
+        try { localStorage.setItem(OQ_KEY, JSON.stringify(q)); } catch (e) {}
+        oqMirror(q);
+        oqRender();
+      }
+      /* Mirror the queue into IndexedDB + register Background Sync, so the
+         service worker can send saved marking when the connection returns
+         even if the site/app is closed (Android Chrome). */
+      function oqMirror(q) {
+        try {
+          var enriched = q.map(function (j) {
+            var c = Object.assign({}, j);
+            try { c.roster = studentsOf(j.sec).map(function (s) { return s.name; }); } catch (e) { c.roster = Object.keys(j.marks || {}); }
+            return c;
+          });
+          var req = indexedDB.open("manarat-oq", 1);
+          req.onupgradeneeded = function () { req.result.createObjectStore("kv"); };
+          req.onsuccess = function () {
+            var db = req.result;
+            var tx = db.transaction("kv", "readwrite");
+            tx.objectStore("kv").put({ queue: enriched, url: SB_URL, key: SB_KEY }, "state");
+            tx.oncomplete = function () {
+              db.close();
+              if (enriched.length && "serviceWorker" in navigator) {
+                navigator.serviceWorker.ready.then(function (reg) {
+                  if (reg.sync) return reg.sync.register("manarat-oq-sync");
+                }).catch(function () {});
+              }
+            };
+          };
+        } catch (e) {}
+      }
       function oqAdd(job) {
         var q = oqRead().filter(function (j) {
           return !(j.teacher === job.teacher && j.day === job.day && j.sec === job.sec && j.type === job.type && (j.period || 0) === (job.period || 0));
