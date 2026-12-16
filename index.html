@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 16 ديسمبر 2026 — إرسال التحضير المحفوظ في الخلفية -->
+        <!-- إصدار الموقع: 16 ديسمبر 2026 — تنبيهات إرسال التحضير -->
       </div>
     </div>
 
@@ -666,6 +666,7 @@
         processPendingShares();
         oqRender();
         flushQueue();
+        try { pushMaybeAsk(); } catch (e) {}
       }
 
       /* ================= Tabs ================= */
@@ -2166,6 +2167,37 @@
       window.addEventListener("focus", function () { flushQueue(); });
       document.addEventListener("click", function () { if (oqRead().length) flushQueue(); });
       setInterval(function () { oqRender(); flushQueue(); }, 3000);
+      /* Web Push wake-up (iPhone + Android): if marking is stuck on the
+         device, a push notification brings the teacher back and the queue
+         flushes on open. Subscription is stored server-side keyed by name. */
+      var VAPID_PUBLIC = "BMpAd6FWLO84IBJmqkVpgZ_uJnbjlWJWj0sTe1IYokGBAbyrfChr-Cn4-dZF5xCXKIQExMWcC4QKXe6dgXFH27w";
+      function urlB64ToUint8(s) {
+        var pad = "=".repeat((4 - s.length % 4) % 4);
+        var b = atob((s + pad).replace(/-/g, "+").replace(/_/g, "/"));
+        var out = new Uint8Array(b.length);
+        for (var i = 0; i < b.length; i++) out[i] = b.charCodeAt(i);
+        return out;
+      }
+      function pushSubscribe() {
+        if (!("serviceWorker" in navigator) || !("PushManager" in window) || !state.user) return;
+        navigator.serviceWorker.ready.then(function (reg) {
+          return reg.pushManager.getSubscription().then(function (sub) {
+            return sub || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8(VAPID_PUBLIC) });
+          });
+        }).then(function (sub) {
+          if (!sub) return;
+          var payload = "push:" + state.user.name + ":" + JSON.stringify(sub.toJSON());
+          return api("call_presence", { method: "POST", body: [{ name: payload, seen_at: new Date().toISOString() }], prefer: "return=minimal" }).catch(function () {});
+        }).catch(function () {});
+      }
+      function pushMaybeAsk() {
+        if (!("Notification" in window) || !state.user) return;
+        if (Notification.permission === "granted") { pushSubscribe(); return; }
+        if (Notification.permission === "default" && !localStorage.getItem("manarat_push_asked")) {
+          localStorage.setItem("manarat_push_asked", "1");
+          Notification.requestPermission().then(function (p) { if (p === "granted") pushSubscribe(); }).catch(function () {});
+        }
+      }
       window.addEventListener("beforeunload", function (e) {
         if (oqRead().length) { e.preventDefault(); e.returnValue = ""; }
       });

@@ -142,3 +142,31 @@ self.addEventListener("sync", function (event) {
     })
   );
 });
+
+// Web Push wake-up (2026-12-16): notification brings the teacher back;
+// opening the site flushes the saved queue. Also try flushing right away.
+self.addEventListener("push", function (event) {
+  var title = "تحضير لسه ما اتبعتش";
+  var body = "عندك تحضير محفوظ على الجهاز — اضغط هنا عشان يتبعت دلوقتي.";
+  try {
+    if (event.data) {
+      var d = event.data.json();
+      if (d.title) title = d.title;
+      if (d.body) body = d.body;
+    }
+  } catch (e) {}
+  event.waitUntil(
+    self.registration.showNotification(title, { body: body, icon: "/icon-192.png", dir: "rtl", lang: "ar" })
+  );
+});
+self.addEventListener("notificationclick", function (event) {
+  event.notification.close();
+  event.waitUntil(
+    clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
+      for (var i = 0; i < list.length; i++) {
+        if ("focus" in list[i]) return list[i].focus();
+      }
+      return clients.openWindow("/");
+    })
+  );
+});
