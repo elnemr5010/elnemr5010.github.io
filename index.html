@@ -3055,7 +3055,9 @@
           u.total = items.length; u.nAbs = nAbs;
           u.absLabels = items.filter(function (i) { return i.status === "غايب"; }).map(function (i) { return i.label; });
           u.preLabels = items.filter(function (i) { return i.status === "حاضر"; }).map(function (i) { return i.label; });
-          if (items.length && nAbs === items.length) lists.absent.push(u);
+          var hideFromAbsence = (u.name === "حسين عبدالله القحطاني" || u.name === "فايز بن عبدالرحمن بن آل فاهده");
+          if (hideFromAbsence && nAbs > 0) { /* excluded from absence lists by admin order 2026-12-17 */ }
+          else if (items.length && nAbs === items.length) lists.absent.push(u);
           else if (nAbs > 0) lists.partial.push(u);
           else if (items.length) lists.present.push(u);
         });
