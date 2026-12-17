@@ -692,6 +692,7 @@
            follow-up tab with the school-wide absent-all + partial lists and PDF sharing. */
         if (state.user.role === "teacher" && state.user.name === "جابر عسيري") t.push({ id: "counselor", label: "🧭 متابعة المرشد الطلابي" });
         if (state.user.role === "teacher" && state.user.name === "جابر عسيري") t.push({ id: "counselorMark", label: "📝 رصد المرشد الطلابي" });
+        if (state.user.role === "teacher" && state.user.name === "جابر عسيري") t.push({ id: "counselorGrades", label: "📋 الغائبون حسب الصف" });
         if (state.user.role === "admin") {
           /* «تقرير المدير» tab removed (user, 2026-12-04): the school-day lists
              tab covers its ground — lists, coverage and the combined PDF. */
@@ -729,6 +730,7 @@
         else if (state.tab === "teachabs") renderTeacherAbs();
         else if (state.tab === "counselor") renderCounselor();
         else if (state.tab === "counselorMark") renderCounselorMark();
+        else if (state.tab === "counselorGrades") renderCounselorGrades();
         else if (state.tab === "noor") renderNoor();
         else if (state.tab === "history") renderHistory();
         else if (state.tab === "admin") renderAdmin();
@@ -4188,6 +4190,68 @@
         sdColorPdfBlob(key, vis, day)
           .then(function (blob) { return sharePdfBlob(blob, "كشف " + SD_TITLES[key] + " " + day + ".pdf", SD_TITLES[key] + " — " + day); })
           .catch(function () { toast("تعذّر تجهيز الـPDF — حاول مجددًا", true); });
+      }
+      /* Counselor absent-by-grade tab (user, 2026-12-17): absent in ALL
+         lessons, grouped الأول/الثاني/الثالث alphabetical, no sections.
+         Same exclusions as the absence lists (via sdListsFrom). */
+      function renderCounselorGrades() {
+        if (!isCounselor()) { state.tab = "students"; renderTabs(); renderTab(); return; }
+        if (!state.cgDate) state.cgDate = todayStr();
+        $("tabContent").innerHTML = '<div class="card"><h2 style="margin-top:0">📋 الغائبون حسب الصف</h2>' +
+          '<div class="toolbar"><label class="small muted" for="cgDate">اليوم</label>' +
+          '<input type="date" id="cgDate" value="' + state.cgDate + '">' +
+          '<span class="muted small">' + esc(fmtDay(state.cgDate)) + '</span>' +
+          '<span style="margin-inline-start:auto"><button type="button" class="btn btn-primary btn-sm" id="cgPdf">📤 PDF ملوّن ومشاركة</button></span></div>' +
+          '<div id="cgBody"><p class="muted">جارٍ التحميل…</p></div></div>';
+        $("cgDate").addEventListener("change", function () { state.cgDate = this.value; renderCounselorGrades(); });
+        $("cgPdf").addEventListener("click", exportCounselorGradesPdf);
+        var day = state.cgDate;
+        api("lesson_marks?select=student_name,section,teacher_name,period,subject,status&day=eq." + day + "&limit=5000")
+          .then(function (lm) {
+            return api("subject_marks?select=student_name,section,teacher_name,status&day=eq." + day + "&limit=5000")
+              .then(function (sm) { return { lm: lm || [], sm: sm || [] }; });
+          })
+          .then(function (d) { state.cgAbsent = sdListsFrom(d.lm, d.sm).absent; paintCounselorGrades(); })
+          .catch(function () { var b = $("cgBody"); if (b) b.innerHTML = '<p class="msg err">تعذّر تحميل البيانات — حاول مجددًا</p>'; });
+      }
+      function counselorGradeGroups() {
+        var grades = ["الأول الثانوي", "الثاني الثانوي", "الثالث الثانوي"];
+        return grades.map(function (g) {
+          var names = (state.cgAbsent || [])
+            .filter(function (u) { return u.section.indexOf(g) === 0; })
+            .map(function (u) { return u.name; })
+            .sort(function (a, b) { return a.localeCompare(b, "ar"); });
+          return { grade: g, names: names };
+        });
+      }
+      function paintCounselorGrades() {
+        var body = $("cgBody");
+        if (!body) return;
+        var groups = counselorGradeGroups();
+        var total = groups.reduce(function (s, g) { return s + g.names.length; }, 0);
+        if (!total) { body.innerHTML = '<p class="muted">لا يوجد غائبون في كل الحصص في اليوم ده.</p>'; return; }
+        body.innerHTML = groups.map(function (g) {
+          if (!g.names.length) return "";
+          var items = g.names.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join("");
+          return '<div style="margin:.55rem 0 .2rem"><b>' + esc(g.grade) + '</b> <span class="muted small">(' + g.names.length + ' طالب)</span></div>' +
+            '<ul class="name-chips">' + items + '</ul>';
+        }).join("");
+      }
+      function exportCounselorGradesPdf() {
+        var groups = counselorGradeGroups();
+        var rows = [];
+        groups.forEach(function (g) {
+          g.names.forEach(function (n) { rows.push({ name: n, section: g.grade, status: "غايب" }); });
+        });
+        if (!rows.length) { toast("لا يوجد غائبون في هذا الكشف", true); return; }
+        toast("جاري تجهيز الـPDF الملوّن…");
+        reportPdfBlob({
+          badge: "كشف غياب", title: "الغائبون حسب الصف — مرتب أبجديًا",
+          chips: [{ text: "📅 " + fmtDay(state.cgDate) }, { text: "إجمالي الغائبون: " + rows.length }],
+          rows: rows, emptyText: "لا يوجد غائبون 🎉"
+        }).then(function (blob) {
+          return sharePdfBlob(blob, "كشف الغائبون حسب الصف " + state.cgDate + ".pdf", "الغائبون حسب الصف — " + state.cgDate);
+        }).catch(function () { toast("تعذّر تجهيز الـPDF — حاول مجددًا", true); });
       }
       /* ================= Admin: student absences per teacher (user, 2026-12-06) ================= */
       function renderTeacherAbs() {
