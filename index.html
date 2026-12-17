@@ -650,6 +650,13 @@
         $("loginView").style.display = "flex";
       });
 
+      var __loggedLogin = false;
+      function logActivity(action, detail) {
+        try {
+          if (!state.user) return;
+          api("call_presence", { method: "POST", body: JSON.stringify([{ name: "log:" + state.user.name + "|" + action + "|" + (detail || ""), seen_at: new Date().toISOString() }]) }).catch(function () {});
+        } catch (e) {}
+      }
       function enterApp() {
         $("loginView").style.display = "none";
         $("appView").classList.add("show");
@@ -658,6 +665,7 @@
           ? (state.user.name === "عبدالرحمن عقدي" ? "مدير المدرسة" : state.user.name === "عبدالله وهان" ? "وكيل المدرسة" : "إدارة")
           : "معلم";
         state.tab = state.user.role === "admin" ? (isNoorClerk() ? "noor" : "schoolday") : "students";
+        if (!__loggedLogin) { __loggedLogin = true; logActivity("دخول", ""); }
         state.attPeriod = null; state.attSubject = null;
         var mine = mySections();
         state.attSection = mine.length ? mine[0] : null;
@@ -3329,6 +3337,7 @@
           .catch(function () { toast("تعذّر تجهيز الـPDF — حاول مجددًا", true); });
       }
       function downloadBlobSilent(blob, filename) {
+        logActivity("تحميل", filename);
         var url = URL.createObjectURL(blob);
         var a = document.createElement("a");
         a.href = url; a.download = filename;
@@ -3493,6 +3502,7 @@
          API (the browser shapes Arabic text itself) and the canvas JPEG is embedded in a
          hand-built PDF. The blob is then shared/downloaded like any other export file. */
       function sharePdfBlob(blob, fname, title) {
+        logActivity("مشاركة", fname);
         var file = null;
         try { file = new File([blob], fname, { type: "application/pdf" }); } catch (e) { file = null; }
         if (file && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
@@ -5039,6 +5049,7 @@
         return new Blob([bytes.buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
       }
       function downloadBlob(blob, filename) {
+        logActivity("تحميل", filename);
         var url = URL.createObjectURL(blob);
         var a = document.createElement("a");
         a.href = url; a.download = filename;
