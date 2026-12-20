@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 20 ديسمبر 2026 — تاب الغائبون حسب الصف لخالد سعيد -->
+        <!-- إصدار الموقع: 20 ديسمبر 2026 — جلب البيانات كاملة على دفعات -->
       </div>
     </div>
 
@@ -416,6 +416,40 @@
               return Promise.reject(new Error("locked-day"));
             }
           }
+        }
+        /* Paginated fetch (2026-12-20): PostgREST caps every response at
+           1000 rows no matter what limit= asks for, so a plain limit=5000
+           silently dropped the rest — the absent-by-grade list showed
+           أولى 4 instead of 10 on a 1416-row day. Any GET asking for more
+           than 1000 rows is now fetched in 1000-row pages (stable order +
+           offset) and concatenated, up to the requested limit. Callers and
+           the UI see one complete result, exactly as before. */
+        var limM = (!opts.method || opts.method === "GET") && path.match(/([?&])limit=(\d+)/);
+        if (limM && parseInt(limM[2], 10) > 1000) {
+          var wantTotal = parseInt(limM[2], 10);
+          var basePath = path.replace(/([?&])limit=\d+/, "$1").replace(/([?&])offset=\d+/, "$1")
+            .replace(/([?&])&/g, "$1").replace(/[?&]$/, "");
+          var sep = basePath.indexOf("?") >= 0 ? "&" : "?";
+          if (!/[?&]order=/.test(basePath)) {
+            basePath += sep + "order=" + (/^noor_marks(\?|$)/.test(basePath)
+              ? "day.asc,student_name.asc,section.asc,period.asc" : "id.asc");
+            sep = "&";
+          } else if (!/^noor_marks(\?|$)/.test(basePath) && !/order=[^&]*\bid\b/.test(basePath)) {
+            basePath = basePath.replace(/([?&]order=[^&]*)/, "$1,id.asc");
+          }
+          var collected = [];
+          var fetchPage = function () {
+            var pageSize = Math.min(1000, wantTotal - collected.length);
+            if (pageSize <= 0) return Promise.resolve(collected);
+            return api(basePath + sep + "limit=" + pageSize + "&offset=" + collected.length)
+              .then(function (rows) {
+                rows = rows || [];
+                collected = collected.concat(rows);
+                if (rows.length < pageSize) return collected;
+                return fetchPage();
+              });
+          };
+          return fetchPage();
         }
         var headers = { apikey: SB_KEY, Authorization: "Bearer " + SB_KEY };
         if (opts.body !== undefined) headers["Content-Type"] = "application/json";
