@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 20 ديسمبر 2026 — جلب البيانات كاملة على دفعات -->
+        <!-- إصدار الموقع: 20 ديسمبر 2026 — تبسيط حساب خالد سعيد -->
       </div>
     </div>
 
@@ -698,7 +698,9 @@
         $("whoRole").textContent = state.user.role === "admin"
           ? (state.user.name === "عبدالرحمن عقدي" ? "مدير المدرسة" : state.user.name === "عبدالله وهان" ? "وكيل المدرسة" : "إدارة")
           : "معلم";
-        state.tab = state.user.role === "admin" ? (isNoorClerk() ? "noor" : "schoolday") : "students";
+        /* خالد سعيد lands on «كشوف اليوم المدرسي» since 2026-12-20, when the
+           user hid five tabs from his account including «رصد نور». */
+        state.tab = state.user.role === "admin" ? "schoolday" : "students";
         if (!__loggedLogin) { __loggedLogin = true; logActivity("دخول", ""); }
         state.attPeriod = null; state.attSubject = null;
         var mine = mySections();
@@ -721,7 +723,11 @@
            teachers see their own lessons inside «حضور الطلاب» and do not need
            every teacher's lessons in a section. The embedded SCHEDULE data
            itself is untouched and keeps powering the site. */
-        if (state.user.role === "admin") t.push({ id: "sched", label: "📅 جدول الحصص" });
+        /* خالد سعيد sees ONLY schoolday + stusearch + counselorGrades
+           (user, 2026-12-20, confirmed incl. hiding «رصد نور»): sched,
+           repeat, teachabs, noor and admin tabs are hidden from his
+           account only. Noor code/data stay intact for easy restore. */
+        if (state.user.role === "admin" && !isNoorClerk()) t.push({ id: "sched", label: "📅 جدول الحصص" });
         /* Teacher ATTENDANCE (حضور المعلمين / حضوري وغيابي) removed entirely
            (user, 2026-12-04): the site is about marking STUDENTS only. */
         if (state.user.role === "teacher") t.push({ id: "dayabs", label: "غياب اليوم" });
@@ -739,16 +745,18 @@
           /* «تقرير المدير» tab removed (user, 2026-12-04): the school-day lists
              tab covers its ground — lists, coverage and the combined PDF. */
           t.push({ id: "schoolday", label: "📋 كشوف اليوم المدرسي" });
-          t.push({ id: "repeat", label: "متابعة الغياب" });
+          if (!isNoorClerk()) t.push({ id: "repeat", label: "متابعة الغياب" });
           t.push({ id: "stusearch", label: "🔍 بحث طالب" });
-          t.push({ id: "teachabs", label: "👨‍🏫 غياب الطلاب لكل معلم" });
-          if (isNoorClerk()) t.push({ id: "noor", label: "📋 رصد نور" });
+          if (!isNoorClerk()) t.push({ id: "teachabs", label: "👨‍🏫 غياب الطلاب لكل معلم" });
+          /* «📋 رصد نور» hidden from خالد سعيد (user, 2026-12-20) — code and
+             noor_marks data untouched; restore by re-adding this push:
+             if (isNoorClerk()) t.push({ id: "noor", label: "📋 رصد نور" }); */
           /* Absent-by-grade list for خالد سعيد too (user, 2026-12-20): same
              tab/logic as جابر عسيري's, so he can pull the list from his own
              account. Khaled only among admins — principal/vice do not get it. */
           if (isNoorClerk()) t.push({ id: "counselorGrades", label: "📋 الغائبون حسب الصف" });
         }
-        if (state.user.role === "admin") t.push({ id: "admin", label: "الإدارة" });
+        if (state.user.role === "admin" && !isNoorClerk()) t.push({ id: "admin", label: "الإدارة" });
         return t;
       }
       function renderTabs() {
