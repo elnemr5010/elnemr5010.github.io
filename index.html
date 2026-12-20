@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 16 ديسمبر 2026 — تنظيف التحضير المحفوظ القديم -->
+        <!-- إصدار الموقع: 20 ديسمبر 2026 — تاب الغائبون حسب الصف لخالد سعيد -->
       </div>
     </div>
 
@@ -709,6 +709,10 @@
           t.push({ id: "stusearch", label: "🔍 بحث طالب" });
           t.push({ id: "teachabs", label: "👨‍🏫 غياب الطلاب لكل معلم" });
           if (isNoorClerk()) t.push({ id: "noor", label: "📋 رصد نور" });
+          /* Absent-by-grade list for خالد سعيد too (user, 2026-12-20): same
+             tab/logic as جابر عسيري's, so he can pull the list from his own
+             account. Khaled only among admins — principal/vice do not get it. */
+          if (isNoorClerk()) t.push({ id: "counselorGrades", label: "📋 الغائبون حسب الصف" });
         }
         if (state.user.role === "admin") t.push({ id: "admin", label: "الإدارة" });
         return t;
@@ -4205,7 +4209,7 @@
          lessons, grouped الأول/الثاني/الثالث alphabetical, no sections.
          Same exclusions as the absence lists (via sdListsFrom). */
       function renderCounselorGrades() {
-        if (!isCounselor()) { state.tab = "students"; renderTabs(); renderTab(); return; }
+        if (!isCounselor() && !isNoorClerk()) { state.tab = tabsFor()[0].id; renderTabs(); renderTab(); return; }
         if (!state.cgDate) state.cgDate = todayStr();
         $("tabContent").innerHTML = '<div class="card"><h2 style="margin-top:0">📋 الغائبون حسب الصف</h2>' +
           '<div class="toolbar"><label class="small muted" for="cgDate">اليوم</label>' +
