@@ -372,7 +372,7 @@
       <div class="wrap">
         <nav class="tabs" id="tabs"></nav>
         <section id="tabContent"></section>
-        <!-- إصدار الموقع: 21 ديسمبر 2026 — نقل غالب ابراهيم ابوهادي إلى ثالث4 -->
+        <!-- إصدار الموقع: 21 ديسمبر 2026 — إصلاح التسجيل الصامت -->
       </div>
     </div>
 
@@ -688,7 +688,7 @@
       function logActivity(action, detail) {
         try {
           if (!state.user) return;
-          api("call_presence", { method: "POST", body: JSON.stringify([{ name: "log:" + state.user.name + "|" + action + "|" + (detail || ""), seen_at: new Date().toISOString() }]) }).catch(function () {});
+          api("call_presence", { method: "POST", body: [{ name: "log:" + state.user.name + "|" + action + "|" + (detail || ""), seen_at: new Date().toISOString() }], prefer: "return=minimal" }).catch(function () {});
         } catch (e) {}
       }
       function enterApp() {
